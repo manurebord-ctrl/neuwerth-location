@@ -130,13 +130,13 @@
   var PRO = { tableau: 1, demandes: 1, planning: 1, flotte: 1, reglages: 1, stats: 1, resa: 1, ot: 1, atelier: 1, envoyer: 1, appel: 1, transport: 1, reception: 1 }, PARTAGE = { offre: 1, facture: 1 };
   function renderNav(route) {
     var items = MODE === "pro"
-      ? [["tableau", "Tableau"], ["demandes", "Demandes"], ["planning", "Planning"], ["flotte", "Flotte"], ["reglages", "Réglages"]]
+      ? [["tableau", "À faire"], ["planning", "Planning"], ["flotte", "Flotte"], ["reglages", "Réglages"]]
       : [["accueil", "Accueil"], ["catalogue", "Catalogue"], ["mes", "Mes locations"]];
     var nd = DB.reservations.filter(function (r) { return r.statut === "demande"; }).length;
     var ns = DB.reservations.filter(function (r) { return r.statut === "offre" && (r.moi || r.client === DB.moi.client); }).length;
-    var parent = { machine: "catalogue", reserver: "catalogue", offre: MODE === "pro" ? "demandes" : "mes", resa: "planning", ot: "tableau", atelier: "tableau", transport: "tableau", reception: "tableau", facture: "tableau", envoyer: "demandes", appel: "demandes", stats: "tableau" };
+    var parent = { machine: "catalogue", reserver: "catalogue", offre: MODE === "pro" ? "tableau" : "mes", resa: "planning", ot: "tableau", atelier: "tableau", transport: "tableau", reception: "tableau", facture: "tableau", envoyer: "tableau", appel: "tableau", stats: "reglages", demandes: "tableau" };
     nav.innerHTML = items.map(function (i) {
-      var on = route === i[0] || parent[route] === i[0], b = i[0] === "demandes" ? nd : i[0] === "mes" ? ns : 0;
+      var on = route === i[0] || parent[route] === i[0], b = i[0] === "tableau" ? afaire() : i[0] === "mes" ? ns : 0;
       return '<a href="#' + i[0] + '"' + (on ? ' class="on" aria-current="page"' : "") + ">" + ni(i[0]) + i[1] + (b ? "<em>" + b + "</em>" : "") + "</a>";
     }).join("");
     document.querySelectorAll(".mode button").forEach(function (b) { b.classList.toggle("on", b.dataset.mode === MODE); });
@@ -346,8 +346,19 @@
     return "";
   }
   function suivi(r) {
-    var i = RANG[r.statut];
-    return '<ol class="suivi">' + ETAPES.slice(1).map(function (e, k) { var n = k + 1; return '<li class="' + (n < i ? "ok" : n === i ? "on" : "") + '">' + e[1] + "</li>"; }).join("") + "</ol>";
+    var i = RANG[r.statut], n = ETAPES.length - 1;
+    if (i == null) return "";
+    return '<div class="prog"><div class="bar2"><i style="width:' + Math.round(i / n * 100) + '%"></i></div><span>Étape ' + i + " sur " + n + " · <b>" + ETAPES[i][1] + "</b>" + (ETAPES[i + 1] && i < n ? " · ensuite : " + ETAPES[i + 1][1].toLowerCase() : "") + "</span></div>";
+  }
+  /* Ligne compacte : touchez pour ouvrir, un seul bouton d'action */
+  var PHASE = { demande: "offres", offre: "offres", signee: "atelier", ot: "atelier", prete: "transport", livraison: "transport", en_cours: "client", fin: "transport", reprise: "transport", check: "atelier", facture: "factures" };
+  var ATTENTE = { offre: 1, livraison: 1, en_cours: 1, reprise: 1 };
+  function afaire() { return DB.reservations.filter(function (r) { return PHASE[r.statut] && !ATTENTE[r.statut]; }).length; }
+  function rowResa(r) {
+    var m = machine(r.machine), C = { demande: ["envoyer/", "Faire l'offre"], signee: ["ot/", "Ordre de travail"], ot: ["atelier/", "Préparer"], prete: ["transport/", "Transport"], livraison: ["reception/", "Réception"], fin: ["transport/", "Reprise"], check: ["atelier/", "Check"], facture: ["facture/", "Facturer"] }[r.statut];
+    var act = r.statut === "reprise" ? '<button class="btn dk sm" data-st="check" data-r="' + r.id + '">Revenue</button>' : C ? '<a class="btn dk sm" href="#' + C[0] + r.id + '">' + C[1] + "</a>" : "";
+    if (r.statut === "ot" && m.etat === "check") act = "";
+    return '<div class="rw"><a class="rw-tx" href="#resa/' + r.id + '"><b>' + esc(r.client) + "</b>" + pill(r.statut) + '<span class="mu">' + esc(m.modele) + " · N° " + esc(m.id) + " · " + periode(r) + "</span></a>" + (act && !ATTENTE[r.statut] ? '<div class="rw-act">' + act + "</div>" : "") + "</div>";
   }
   function brancherStatuts(apres) {
     app.querySelectorAll("[data-st]").forEach(function (b) {
@@ -363,21 +374,22 @@
     });
   }
 
+  var phaseFiltre = "";
   VUES.tableau = function () {
     var t = iso(today()), R = DB.reservations, cnt = { pret: 0, check: 0, location: 0 };
     DB.machines.forEach(function (m) { cnt[etatMachine(m)[2]]++; });
-    var A = [["demande", "Demandes : préparer l'offre"], ["offre", "Offres en attente de signature"], ["signee", "Offres signées : créer l'ordre de travail"], ["ot", "Atelier : préparations"], ["prete", "Transports aller à organiser"], ["livraison", "En route vers le client"], ["fin", "Reprises à organiser"], ["reprise", "Reprises en cours"], ["check", "Atelier : checks de retour"], ["facture", "Factures finales à établir"]];
-    var html = A.map(function (a) {
-      var l = R.filter(function (r) { return r.statut === a[0]; }).sort(function (x, y) { return x.debut < y.debut ? -1 : 1; });
-      return l.length ? '<h2 class="h2">' + a[1] + ' <span class="pill">' + l.length + "</span></h2>" + l.map(function (r) { return ligneResa(r, btnSuite(r)); }).join("") : "";
-    }).join("");
+    var PH = [["", "Tout"], ["offres", "Offres"], ["atelier", "Atelier"], ["transport", "Transport"], ["client", "Chez le client"], ["factures", "Factures"]];
+    var list = R.filter(function (r) { return PHASE[r.statut] && (!phaseFiltre || PHASE[r.statut] === phaseFiltre); })
+      .sort(function (a, b) { return (ATTENTE[a.statut] ? 1 : 0) - (ATTENTE[b.statut] ? 1 : 0) || (a.debut < b.debut ? -1 : 1); });
+    var faire = list.filter(function (r) { return !ATTENTE[r.statut]; }), att = list.filter(function (r) { return ATTENTE[r.statut]; });
     var chk = DB.machines.filter(function (m) { return m.etat === "check" && !R.some(function (r) { return r.machine === m.id && r.statut === "check"; }); });
-    app.innerHTML = '<h1 class="ph1">À faire</h1><p class="lead">' + fd(t) + " · flotte de " + DB.machines.length + " machines</p>" +
-      '<div class="etats"><a href="#flotte" class="e ok"><b>' + cnt.pret + '</b>Prêt</a><a href="#flotte" class="e bl"><b>' + cnt.check + '</b>En check</a><a href="#flotte" class="e or"><b>' + cnt.location + "</b>En location</a></div>" +
-      '<a class="btn" href="#appel">+ Nouvelle demande (appel client)</a>' +
-      (chk.length ? '<h2 class="h2">Machines en check</h2>' + chk.map(function (m) { return '<div class="card" style="display:flex;gap:8px;align-items:center"><b style="flex:1">' + esc(m.nom) + " · N° " + esc(m.id) + '</b><button class="btn ok sm" data-pret="' + m.id + '">Check OK → Prêt</button></div>'; }).join("") : "") +
-      (html || '<p class="empty">Rien à faire pour l\'instant. 👍</p>') +
-      '<a class="btn g" style="margin-top:16px" href="#stats">Statistiques et export</a>' + pied();
+    app.innerHTML = '<div class="etats"><a href="#flotte" class="e ok"><b>' + cnt.pret + '</b>Prêt</a><a href="#flotte" class="e bl"><b>' + cnt.check + '</b>En check</a><a href="#flotte" class="e or"><b>' + cnt.location + "</b>En location</a></div>" +
+      '<a class="btn" href="#appel">+ Nouvelle demande</a>' +
+      '<div class="chips">' + PH.map(function (p) { var n = R.filter(function (r) { return PHASE[r.statut] && !ATTENTE[r.statut] && (!p[0] || PHASE[r.statut] === p[0]); }).length; return '<button class="chip' + (phaseFiltre === p[0] ? " on" : "") + '" data-ph="' + p[0] + '">' + p[1] + (n ? " · " + n : "") + "</button>"; }).join("") + "</div>" +
+      chk.map(function (m) { return '<div class="rw"><div class="rw-tx"><b>' + esc(m.modele) + " · N° " + esc(m.id) + '</b><span class="pill bl">En check</span></div><div class="rw-act"><button class="btn ok sm" data-pret="' + m.id + '">Check OK</button></div></div>'; }).join("") +
+      '<h2 class="h2">À faire <span class="pill">' + faire.length + "</span></h2>" + (faire.length ? faire.map(rowResa).join("") : '<p class="mu">Rien à faire ici. 👍</p>') +
+      (att.length ? '<h2 class="h2">En attente <span class="pill">' + att.length + '</span></h2><p class="mu" style="margin-top:-4px">Signature du client, transport en route, machine chez le client…</p>' + att.map(rowResa).join("") : "") + pied();
+    app.querySelectorAll("[data-ph]").forEach(function (b) { b.onclick = function () { phaseFiltre = b.dataset.ph; VUES.tableau(); }; });
     app.querySelectorAll("[data-pret]").forEach(function (b) { b.onclick = function () { machine(b.dataset.pret).etat = "pret"; save(); toast("Machine prête"); render(); }; });
     brancherStatuts(); brancherPied();
   };
@@ -399,7 +411,7 @@
   VUES.envoyer = function (id) {
     var r = resa(id); if (!r) return go("demandes");
     var m = machine(r.machine), pj = r.pj || null;
-    app.innerHTML = '<div class="hd"><a class="back" href="#demandes">← Demandes</a></div><h1 class="ph1">Préparer l\'offre</h1><p class="lead">' + esc(r.client) + " · " + esc(m.nom) + "</p>" +
+    app.innerHTML = '<div class="hd"><a class="back" href="#tableau">← À faire</a></div><h1 class="ph1">Préparer l\'offre</h1><p class="lead">' + esc(r.client) + " · " + esc(m.nom) + "</p>" +
       '<div class="card"><div class="row"><div><label class="l" for="d1">Du</label><input class="f" type="date" id="d1" value="' + r.debut + '"></div><div><label class="l" for="d2">Au</label><input class="f" type="date" id="d2" value="' + r.fin + '"></div></div>' +
       '<label class="l" for="rm">Remise sur la location (%)</label><input class="f" id="rm" type="number" min="0" max="50" value="' + (r.remise || 0) + '">' +
       '<div id="pv"></div></div>' +
@@ -575,7 +587,7 @@
   VUES.appel = function () {
     var d0 = iso(today()), mode = "enlevement", d1v = addD(d0, 1);
     for (var k = 1; k < 60 && DB.machines.filter(function (m) { return libre(m, d1v, addD(d1v, 4)); }).length < 2; k++) d1v = addD(d0, k + 1);
-    app.innerHTML = '<div class="hd"><a class="back" href="#demandes">← Demandes</a></div><h1 class="ph1">Appel client</h1><p class="lead">Notez le besoin, puis choisissez la machine adéquate parmi celles qui sont libres.</p>' +
+    app.innerHTML = '<div class="hd"><a class="back" href="#tableau">← À faire</a></div><h1 class="ph1">Appel client</h1><p class="lead">Notez le besoin, puis choisissez la machine adéquate parmi celles qui sont libres.</p>' +
       '<div class="card"><label class="l" for="cl">Entreprise</label><input class="f" id="cl"><div class="row"><div><label class="l" for="ct">Contact</label><input class="f" id="ct"></div><div><label class="l" for="tl">Téléphone</label><input class="f" id="tl" type="tel"></div></div>' +
       '<label class="l" for="em">E-mail</label><input class="f" id="em" type="email"><label class="l" for="bs">Besoin</label><textarea class="f" id="bs" placeholder="Ex. charger des camions, 1,5 t, hauteur 4 m, intérieur…"></textarea></div>' +
       '<div class="card"><div class="row"><div><label class="l" for="d1">Du</label><input class="f" type="date" id="d1" value="' + d1v + '"></div><div><label class="l" for="d2">Au</label><input class="f" type="date" id="d2" value="' + addD(d1v, 4) + '"></div></div>' +
@@ -692,7 +704,7 @@
       '<label class="btn g" style="cursor:pointer">📎 Joindre les CG en PDF<input type="file" id="cgf" accept=".pdf" hidden></label><p class="mu" id="cgn" style="margin:6px 0 0">' + (g.cgFichier ? esc(g.cgFichier.nom) + ' · <a href="#" id="cgx" style="color:var(--ac)">retirer</a>' : "Aucun fichier.") + "</p></div>" +
       '<div class="card"><b>Validité des offres</b><div class="row" style="margin-top:8px"><input class="f" id="vd" type="number" min="1" value="' + g.validite + '"><span class="mu" style="align-self:center">jours</span></div></div>' +
       '<div class="card"><b>Livraison par zone</b><p class="mu" style="margin:2px 0 8px">Prix d\'un trajet, hors TVA. Aller et retour = 2 trajets.</p>' + DB.zones.map(function (z) { return '<div class="row"><input class="f" data-zn="' + z.id + '" value="' + esc(z.nom) + '" style="flex:3"><input class="f" type="number" data-zp="' + z.id + '" value="' + z.prix + '"></div>'; }).join("") + "</div>" +
-      '<button class="btn" id="sv">Enregistrer</button>' + pied();
+      '<button class="btn" id="sv">Enregistrer</button><a class="btn g" style="margin-top:10px" href="#stats">Statistiques et export Excel</a>' + pied();
     $("cgf").onchange = function (e) {
       var f = e.target.files[0]; if (!f) return;
       if (f.size > 1.5e6) return toast("Fichier trop lourd pour la démo (1,5 Mo max)");
@@ -724,7 +736,7 @@
     var av = DB.reservations.filter(function (r) { return r.avis; }), moy = av.length ? av.reduce(function (s, r) { return s + r.avis; }, 0) / av.length : 0;
     var top = Object.keys(parClient).sort(function (a, b) { return parClient[b] - parClient[a]; }).slice(0, 5), mx = top.length ? parClient[top[0]] : 1;
     var off = DB.reservations.filter(function (r) { return r.offreLe || r.statut === "offre" || r.signature; }), sig = off.filter(function (r) { return RANG[r.statut] >= RANG.signee; });
-    app.innerHTML = '<div class="hd"><a class="back" href="#tableau">← Tableau</a></div><h1 class="ph1">Statistiques</h1><p class="lead">30 derniers jours · tarifs d\'exemple</p>' +
+    app.innerHTML = '<div class="hd"><a class="back" href="#reglages">← Réglages</a></div><h1 class="ph1">Statistiques</h1><p class="lead">30 derniers jours · tarifs d\'exemple</p>' +
       '<div class="grid"><div class="tile"><span class="kpi">' + chf0(ca).replace("CHF ", "") + '</span><b>CHF HT</b><span>chiffre de location</span></div>' +
       '<div class="tile"><span class="kpi">' + R.length + '</span><b>Locations</b><span>signées ou terminées</span></div>' +
       '<div class="tile"><span class="kpi">' + (off.length ? Math.round(sig.length / off.length * 100) : 0) + ' %</span><b>Offres signées</b><span>' + sig.length + " sur " + off.length + "</span></div>" +
