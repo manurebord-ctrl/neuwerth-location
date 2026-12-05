@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Neuwerth Location · démo</title>
+<meta name="description" content="Démo : location de chariots élévateurs, nacelles et matériel de manutention.">
+<meta name="theme-color" content="#1f2a33">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <a href="#accueil" class="logo">NEU<b>WERTH</b><small>Location · démo</small></a>
+  <div class="mode" role="group" aria-label="Changer de vue">
+    <button type="button" data-mode="client">Client</button>
+    <button type="button" data-mode="pro">Neuwerth</button>
+  </div>
+</header>
+<main id="app"></main>
+<nav id="nav"></nav>
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});</script>
+</body>
+</html>

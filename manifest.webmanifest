@@ -1,0 +1,13 @@
+{
+  "name": "Neuwerth Location",
+  "short_name": "Neuwerth",
+  "description": "Location de chariots élévateurs, nacelles et matériel de manutention.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1f2a33",
+  "theme_color": "#1f2a33",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
