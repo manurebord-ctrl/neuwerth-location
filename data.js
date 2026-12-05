@@ -3,11 +3,17 @@ window.NW_SEED = function () {
   function d(n) { var x = new Date(); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); }
   return {
     sites: ["Ardon", "Genève"],
+    /* Types de machines de l'écran « caisse », dans l'ordre des tuiles */
     categories: [
-      { id: "chel", nom: "Chariot élévateur électrique", desc: "Contrepoids, intérieur et extérieur" },
-      { id: "retr", nom: "Chariot rétractable", desc: "Allées étroites, grande levée" },
-      { id: "gerb", nom: "Gerbeur électrique", desc: "Gerbeur à longerons" },
-      { id: "nac", nom: "Nacelle", desc: "Travaux en hauteur" }
+      { id: "chel", nom: "Élévateur à contrepoids", icone: "chel", desc: "Intérieur et extérieur" },
+      { id: "verre", nom: "Robot à verre", icone: "vent", desc: "Pose de vitrages à ventouses" },
+      { id: "grue", nom: "Mini-grue", icone: "grue", desc: "Grue araignée sur chenilles" },
+      { id: "nac", nom: "Nacelle élévatrice", icone: "cis", desc: "Travaux en hauteur" },
+      { id: "retr", nom: "Rétractable", icone: "retr", desc: "Allées étroites, grande levée" },
+      { id: "lat", nom: "Latérale", icone: "lat", desc: "Charges longues" },
+      { id: "gerb", nom: "Gerbeur électrique", icone: "gerb", desc: "Gerbeur à longerons" },
+      { id: "tpe", nom: "Transpalette électrique", icone: "tpe", desc: "Déplacer des palettes au sol" },
+      { id: "tpm", nom: "Transpalette manuelle", icone: "tpm", desc: "Petits déplacements" }
     ],
     /* Flotte de location reprise de admin.neuwerth.ch (statut « location » ou « locationlongue »).
        Seulement le n° interne, la marque, le modèle et les caractéristiques : ni client, ni prix, ni n° de série. */

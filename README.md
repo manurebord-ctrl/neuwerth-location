@@ -12,7 +12,8 @@ Le bouton « Réinitialiser » remet la démo à zéro.
 ## Version loueur (pour un novice)
 Seule la partie Neuwerth est affichée. Le bouton **? Aide** en haut ouvre le mode d'emploi pas à pas (imprimable).
 
-1. **+ Nouvelle demande** quand un client appelle : un formulaire guidé en 4 étapes (client, besoin, dates en touchant le calendrier, livraison ou enlèvement à Ardon).
+1. **Machines** (écran d'accueil, comme une caisse) : une grande tuile par type de machine (élévateur à contrepoids, robot à verre, mini-grue, nacelle élévatrice, rétractable, latérale, gerbeur électrique, transpalette électrique et manuelle). On touche le type, on filtre par hauteur de levée et capacité, on touche « Louer ».
+   Ensuite un formulaire guidé (client, besoin, dates en touchant le calendrier, livraison ou enlèvement à Ardon).
 2. **Faire l'offre** : l'appli classe les machines libres sur ces dates selon le besoin. On en choisit une, avec ou sans transport, le prix se calcule.
 3. **Envoyer l'offre par e-mail** : le client la signe par le lien, ou sur place sur l'écran.
 4. À la signature, l'**ordre de travail** est créé tout seul (adresse de livraison, ce qu'il faut préparer). Un bouton l'envoie à l'adresse de l'atelier (Réglages).
