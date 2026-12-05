@@ -913,7 +913,7 @@
         '<div class="ec-et">' + ET6.map(function (x, i) { return '<i class="' + (i < g ? "ok" : i === g ? "on" : "") + '"></i>'; }).join("") + "<span>" + ET6[g] + "</span></div>" +
         (bt ? '<button class="btn" data-av="' + r.id + '">' + bt + "</button>" : "") +
         (bt && m ? '<a href="#" class="skip" data-sk="' + r.id + '">Passer cette étape →</a>' : "") +
-        '<details class="sl"' + (r.sl && (r.sl.offre || r.sl.bl || r.sl.facture) ? "" : "") + '><summary>N° SelectLine' + (r.sl && (r.sl.offre || r.sl.bl || r.sl.facture) ? " : " + [r.sl.offre && "offre " + esc(r.sl.offre), r.sl.bl && "BL " + esc(r.sl.bl), r.sl.facture && "facture " + esc(r.sl.facture)].filter(Boolean).join(" · ") : "") + "</summary><div class=\"row\">" +
+        '<details class="sl"' + (r.sl && (r.sl.offre || r.sl.bl || r.sl.facture) ? "" : "") + '><summary>N° ' + esc(DB.reglages.erp || "SelectLine") + (r.sl && (r.sl.offre || r.sl.bl || r.sl.facture) ? " : " + [r.sl.offre && "offre " + esc(r.sl.offre), r.sl.bl && "BL " + esc(r.sl.bl), r.sl.facture && "facture " + esc(r.sl.facture)].filter(Boolean).join(" · ") : "") + "</summary><div class=\"row\">" +
           [["offre", "Offre"], ["bl", "Bulletin de livraison"], ["facture", "Facture"]].map(function (k) { return '<div><label class="l">' + k[1] + '</label><input class="f" data-sl="' + r.id + '" data-sk2="' + k[0] + '" value="' + esc((r.sl || {})[k[0]] || "") + '"></div>'; }).join("") + "</div></details>" +
         (r.ot || g === 0 ? '<div class="ec-lk">' + (g === 0 ? '<a href="#mail/offre/' + r.id + '">Renvoyer l\'offre par e-mail</a>' : r.signature ? '<a href="#offre/' + r.id + '">Offre signée ✓</a>' : "") + (r.reception ? '<a href="#resa/' + r.id + '">Bon de livraison ✓</a>' : "") + (r.ot ? '<a href="#ot/' + r.id + '">Ordre de travail</a>' : "") +
           DB.edl.filter(function (e) { return e.resa === r.id; }).map(function (e) { return '<a href="#resa/' + r.id + '">Check ' + (e.type === "depart" ? "départ" : "retour") + " ✓</a>"; }).join("") + "</div>" : "") + "</div>";
@@ -923,7 +923,7 @@
       (fin.length ? '<details class="card" style="margin-top:14px"><summary>Terminées · ' + fin.length + "</summary>" + fin.map(ligne).join("") + "</details>" : "") + pied();
     app.querySelectorAll("[data-av]").forEach(function (b) { b.onclick = function () { avance(resa(b.dataset.av)); }; });
     app.querySelectorAll("[data-sk]").forEach(function (b) { b.onclick = function (e) { e.preventDefault(); passer(resa(b.dataset.sk)); }; });
-    app.querySelectorAll("[data-sl]").forEach(function (i) { i.onchange = function () { var r = resa(i.dataset.sl); r.sl = r.sl || {}; r.sl[i.dataset.sk2] = i.value.trim(); save(); toast("N° SelectLine enregistré"); }; });
+    app.querySelectorAll("[data-sl]").forEach(function (i) { i.onchange = function () { var r = resa(i.dataset.sl); r.sl = r.sl || {}; r.sl[i.dataset.sk2] = i.value.trim(); save(); toast("N° " + (DB.reglages.erp || "SelectLine") + " enregistré"); }; });
     brancherPied();
   };
 
@@ -1151,6 +1151,7 @@
     app.innerHTML = '<h1 class="ph1">Réglages</h1><a class="btn g" href="#flotte">Machines et tarifs</a><a class="btn g" href="#planning" style="margin-top:8px">Planning</a><p class="lead" style="margin-top:14px">Conditions générales, transport et atelier.</p>' +
       '<div class="card"><b>Conditions générales de location</b><p class="mu" style="margin:2px 0 8px">Texte d\'exemple : remplacez-le par vos CG.</p><textarea class="f" id="cg" style="min-height:220px">' + esc(g.cg) + "</textarea>" +
       '<label class="btn g" style="cursor:pointer">📎 Joindre les CG en PDF<input type="file" id="cgf" accept=".pdf" hidden></label><p class="mu" id="cgn" style="margin:6px 0 0">' + (g.cgFichier ? esc(g.cgFichier.nom) + ' · <a href="#" id="cgx" style="color:var(--ac)">retirer</a>' : "Aucun fichier.") + "</p></div>" +
+      '<div class="card"><b>Logiciel de gestion (ERP)</b><p class="mu" style="margin:2px 0 8px">Nom affiché pour les n° d\'offre, de bulletin et de facture saisis sur chaque location (ex. SelectLine, puis Odoo).</p><input class="f" id="erp" value="' + esc(g.erp || "SelectLine") + '"></div>' +
       '<div class="card"><b>E-mail de l\'atelier</b><p class="mu" style="margin:2px 0 8px">Les ordres de travail partent à cette adresse.</p><input class="f" id="ma" type="email" value="' + esc(g.mailAtelier || "") + '" placeholder="atelier@…"></div>' +
       '<div class="card"><b>Validité des offres</b><div class="row" style="margin-top:8px"><input class="f" id="vd" type="number" min="1" value="' + g.validite + '"><span class="mu" style="align-self:center">jours</span></div></div>' +
       '<div class="card"><b>Transport</b><p class="mu" style="margin:2px 0 8px">Prix d\'un trajet, hors TVA. Aller et retour = 2 trajets.</p>' + DB.transport.vehicules.map(function (v) {
@@ -1166,7 +1167,7 @@
     };
     if ($("cgx")) $("cgx").onclick = function (e) { e.preventDefault(); g.cgFichier = null; save(); VUES.reglages(); };
     $("sv").onclick = function () {
-      g.mailAtelier = $("ma").value.trim(); g.cg = $("cg").value; g.validite = Math.max(1, +$("vd").value || 10);
+      g.mailAtelier = $("ma").value.trim(); g.erp = $("erp").value.trim() || "SelectLine"; g.cg = $("cg").value; g.validite = Math.max(1, +$("vd").value || 10);
       app.querySelectorAll("[data-tv]").forEach(function (i) { var v = vehicule(i.dataset.tv); v.prix[i.dataset.tz] = v.prix[i.dataset.tz] || {}; v.prix[i.dataset.tz][i.dataset.tc] = Math.max(0, +i.value || 0); });
       save(); toast("Réglages enregistrés");
     };
