@@ -8,7 +8,7 @@ window.NW_SEED = function () {
     categories: [
       { id: "chel", marques: ["ATLET", "Hangcha", "Nissan"], nom: "Élévateur à contrepoids", icone: "chel", desc: "Intérieur et extérieur" },
       { id: "verre", marques: ["Smartlift"], nom: "Robot à verre", icone: "vent", desc: "Pose de vitrages à ventouses" },
-      { id: "grue", marques: [], nom: "Mini-grue", icone: "grue", desc: "Grue araignée sur chenilles" },
+      { id: "grue", marques: ["Flexlifting"], nom: "Mini-grue", icone: "grue", desc: "Grue araignée sur chenilles" },
       { id: "nac", marques: ["Neslift", "Hangcha"], nom: "Nacelle élévatrice", icone: "cis", desc: "Travaux en hauteur" },
       { id: "retr", marques: ["ATLET", "Hangcha", "Nissan"], nom: "Rétractable", icone: "retr", desc: "Allées étroites, grande levée" },
       { id: "lat", marques: ["Bulmor"], nom: "Latérale", icone: "lat", desc: "Charges longues" },
