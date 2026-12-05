@@ -245,3 +245,10 @@ button.ct{font:inherit;cursor:pointer}
 .tarifs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:0 0 10px}
 .tarifs div{background:var(--tile);border-radius:8px;padding:6px 2px;text-align:center;display:flex;flex-direction:column;gap:1px;border:2px solid transparent}
 .tarifs span{font-size:11px;color:var(--mu)}.tarifs b{font-size:13px}.tarifs .on{border-color:var(--ac);background:#fff}
+.reg-btn{margin-left:8px;color:#fff;font-size:22px;line-height:1;text-decoration:none}
+.ec{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin-top:10px}
+.ec-tx{display:flex;flex-direction:column;gap:2px;color:var(--tx);text-decoration:none}.ec-tx b{font-size:16px}
+.ec-et{display:flex;align-items:center;gap:5px;margin:10px 0}.ec-et i{width:22px;height:6px;border-radius:3px;background:var(--tile)}.ec-et i.ok{background:#1f9d55}.ec-et i.on{background:var(--ac)}
+.ec-et span{margin-left:6px;font-weight:700;font-size:14px}
+.ec .btn{margin-top:0}
+#nav a{flex:1}

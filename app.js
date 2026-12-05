@@ -171,6 +171,7 @@
     catalogue: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
     mes: '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M8 14h4"/>',
     caisse: '<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>',
+    encours: '<path d="M4 6h16M4 12h16M4 18h10"/><circle cx="19" cy="18" r="2"/>',
     tableau: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
     demandes: '<path d="M4 4h16v12H8l-4 4z"/><path d="M8 9h8M8 12h5"/>',
     planning: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 13h3M13 13h5M8 17h8"/>',
@@ -182,16 +183,16 @@
   function ni(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + NI[n] + "</svg>"; }
 
   /* ---------- navigation ---------- */
-  var PRO = { caisse: 1, louer: 1, tableau: 1, demandes: 1, planning: 1, flotte: 1, reglages: 1, stats: 1, resa: 1, aide: 1, ot: 1, mail: 1, atelier: 1, envoyer: 1, appel: 1, transport: 1, reception: 1 }, PARTAGE = { offre: 1, facture: 1 };
+  var PRO = { encours: 1, caisse: 1, louer: 1, tableau: 1, demandes: 1, planning: 1, flotte: 1, reglages: 1, stats: 1, resa: 1, aide: 1, ot: 1, mail: 1, atelier: 1, envoyer: 1, appel: 1, transport: 1, reception: 1 }, PARTAGE = { offre: 1, facture: 1 };
   function renderNav(route) {
     var items = MODE === "pro"
-      ? [["caisse", "Machines"], ["tableau", "À faire"], ["planning", "Planning"], ["flotte", "Flotte"], ["reglages", "Réglages"]]
+      ? [["caisse", "Louer"], ["encours", "En cours"]]
       : [["accueil", "Accueil"], ["demande", "Demander"], ["catalogue", "Machines"], ["mes", "Mes offres"]];
     var nd = DB.reservations.filter(function (r) { return r.statut === "demande"; }).length;
     var ns = DB.reservations.filter(function (r) { return r.statut === "offre" && (r.moi || r.client === DB.moi.client); }).length;
-    var parent = { machine: "catalogue", reserver: "catalogue", offre: MODE === "pro" ? "tableau" : "mes", resa: "planning", aide: "tableau", mail: "tableau", ot: "tableau", atelier: "tableau", transport: "tableau", reception: "tableau", facture: "tableau", envoyer: "tableau", appel: "caisse", louer: "caisse", stats: "reglages", demandes: "tableau" };
+    var parent = { machine: "catalogue", reserver: "catalogue", offre: MODE === "pro" ? "tableau" : "mes", resa: "encours", aide: "caisse", mail: "encours", ot: "encours", atelier: "encours", transport: "encours", reception: "encours", facture: "encours", envoyer: "encours", offre: "encours", appel: "caisse", louer: "caisse", stats: "reglages", demandes: "tableau" };
     nav.innerHTML = items.map(function (i) {
-      var on = route === i[0] || parent[route] === i[0], b = i[0] === "tableau" ? afaire() : i[0] === "mes" ? ns : 0;
+      var on = route === i[0] || parent[route] === i[0], b = i[0] === "encours" ? DB.reservations.filter(function (r) { return ETG[r.statut] !== undefined && ETG[r.statut] < 5; }).length : i[0] === "mes" ? ns : 0;
       return '<a href="#' + i[0] + '"' + (on ? ' class="on" aria-current="page"' : "") + ">" + ni(i[0]) + i[1] + (b ? "<em>" + b + "</em>" : "") + "</a>";
     }).join("");
     document.querySelectorAll(".mode button").forEach(function (b) { b.classList.toggle("on", b.dataset.mode === MODE); });
@@ -204,7 +205,8 @@
   function render() {
     var h = (location.hash || "").slice(1).split("/"), route = h[0];
     var CLIENT = { accueil: 1, demande: 1, catalogue: 1, machine: 1, mes: 1, reserver: 1 };
-    if (!VUES[route] || CLIENT[route]) route = route === "tableau" ? "tableau" : "caisse";
+    if (route === "tableau") route = "encours";
+    if (!VUES[route] || CLIENT[route]) route = "caisse";
     MODE = "pro";
     renderNav(route);
     app.innerHTML = "";
@@ -792,15 +794,15 @@
         DB.categories.map(function (c) {
           var ms = DB.machines.filter(function (m) { return m.cat === c.id; }), pr = ms.filter(function (m) { return etatMachine(m)[2] === "pret"; }).length;
           return '<a class="ct' + (ms.length ? "" : " vide") + '" href="#caisse/' + c.id + '">' + icone(c.icone) + "<b>" + esc(c.nom) + "</b><span>" + (ms.length ? '<i class="dot' + (pr ? " ok" : "") + '"></i>' + pr + " prête" + (pr > 1 ? "s" : "") + " sur " + ms.length : "Pas en flotte") + "</span></a>";
-        }).join("") + '</div><a class="btn g" href="#appel" style="margin-top:14px">Le client ne sait pas : demande sans type</a>';
+        }).join("") + '</div>';
       return;
     }
     var c = cat(cid); if (!c.id) return go("caisse");
     if (dCat !== cid) { fLev = fCap = fMq = ""; dCat = cid; }
     var tout = DB.machines.filter(function (m) { return m.cat === cid; });
-    var mq = (c.marques || []).slice(); tout.forEach(function (m) { if (!mq.some(function (x) { return x.toUpperCase() === m.marque.toUpperCase(); })) mq.push(m.marque); });
+    var mq = []; tout.forEach(function (m) { if (!mq.some(function (x) { return x.toUpperCase() === m.marque.toUpperCase(); })) mq.push(m.marque); });
     function deMq(m, q) { return !q || m.marque.toUpperCase() === q.toUpperCase(); }
-    var ms = tout.filter(function (m) { return deMq(m, fMq) && dans(m.lev, fLev) && dans(m.cap, fCap); })
+    var ms = tout.filter(function (m) { return deMq(m, fMq); })
       .sort(function (x, y) { return tri === "cap" ? x.cap - y.cap || x.lev - y.lev : x.lev - y.lev || x.cap - y.cap; });
     function chips(L, f, attr) {
       return '<div class="chips" style="margin-top:4px"><button class="chip' + (f ? "" : " on") + '" ' + attr + '="">Toutes</button>' + L.map(function (x) {
@@ -809,23 +811,49 @@
       }).join("") + "</div>";
     }
     app.innerHTML = '<div class="hd"><a class="back" href="#caisse">← Tous les types</a></div><div class="ct-hd">' + icone(c.icone) + '<div><h1 class="ph1" style="margin:0">' + esc(c.nom) + '</h1><span class="mu">' + esc(c.desc || "") + "</span></div></div>" +
-      (mq.length ? '<label class="l">Marque</label><div class="mqs"><button class="mq' + (fMq ? "" : " on") + '" data-mq="">Toutes<span>' + tout.length + "</span></button>" + mq.map(function (q) {
+      (mq.length > 1 ? '<div class="mqs"><button class="mq' + (fMq ? "" : " on") + '" data-mq="">Toutes<span>' + tout.length + "</span></button>" + mq.map(function (q) {
         var n = tout.filter(function (m) { return deMq(m, q); }).length;
         return '<button class="mq' + (fMq === q ? " on" : "") + (n ? "" : " zero") + '" data-mq="' + esc(q) + '">' + esc(q) + "<span>" + (n ? n + " machine" + (n > 1 ? "s" : "") : "aucune") + "</span></button>";
       }).join("") + "</div>" : "") +
-      (tout.length ? '<div class="card"><label class="l">Hauteur de levée</label>' + chips(LEV, fLev, "data-lv") + '<label class="l">Capacité</label>' + chips(CAP, fCap, "data-cp") +
-        '<label class="l">Classer par</label><div class="chips" style="margin-top:4px"><button class="chip' + (tri === "lev" ? " on" : "") + '" data-tr="lev">Hauteur de levée</button><button class="chip' + (tri === "cap" ? " on" : "") + '" data-tr="cap">Capacité</button></div></div>' +
-        (ms.length ? ms.map(function (m) {
+      (tout.length ? (ms.length ? ms.map(function (m) {
           var e = etatMachine(m), ok = m.etat !== "longue";
           return '<div class="cm"><div class="img fl">' + icone(m.icone) + '</div><div class="cm-tx"><b>' + esc(m.modele.toUpperCase().indexOf(m.marque.toUpperCase()) === 0 ? m.modele : m.marque + " " + m.modele) + '</b><span class="mu">N° ' + esc(m.id) + (m.specs && m.specs["Année"] ? " · " + esc(m.specs["Année"]) : "") + '</span><div class="cm-sp"><span>↕ <b>' + mtr(m.lev) + "</b></span><span>⚖ <b>" + m.cap.toLocaleString("fr-CH") + ' kg</b></span></div><span class="pill ' + e[1] + '">' + e[0] + "</span></div>" +
             (ok ? '<a class="btn sm" href="#louer/' + m.id + '">Louer</a>' : '<span class="mu" style="font-size:12px;max-width:80px;text-align:right">Pas disponible</span>') + "</div>";
-        }).join("") : '<p class="mu">Aucune machine de location avec ces choix. Touchez « Toutes ».</p>')
-        : '<div class="card"><p style="margin:0">Aucune machine de ce type dans la flotte de location pour l\'instant.</p><p class="mu" style="margin:6px 0 0">Vous pouvez quand même noter la demande : elle arrive dans « À faire ».</p></div>') +
-      '<a class="btn g" href="#appel/c/' + cid + '" style="margin-top:12px">Demande pour ce type, sans machine précise</a>';
+        }).join("") : "") : '<div class="card"><p style="margin:0">Aucune machine de ce type en location pour l\'instant.</p></div>');
     app.querySelectorAll("[data-mq]").forEach(function (x) { x.onclick = function () { fMq = x.dataset.mq; VUES.caisse(cid); }; });
     app.querySelectorAll("[data-lv]").forEach(function (x) { x.onclick = function () { fLev = x.dataset.lv; VUES.caisse(cid); }; });
     app.querySelectorAll("[data-cp]").forEach(function (x) { x.onclick = function () { fCap = x.dataset.cp; VUES.caisse(cid); }; });
     app.querySelectorAll("[data-tr]").forEach(function (x) { x.onclick = function () { tri = x.dataset.tr; VUES.caisse(cid); }; });
+  };
+
+  /* En cours : une ligne par location, 6 étapes, un seul bouton pour passer à la suivante */
+  var ETG = { demande: 0, offre: 0, signee: 1, ot: 1, prete: 2, livraison: 2, en_cours: 3, fin: 3, reprise: 3, check: 4, facture: 4, terminee: 5 };
+  var ET6 = ["Offre envoyée", "Signée · atelier", "Prête", "Chez le client", "Rentrée", "Terminée"];
+  var BT6 = ["Le client a signé", "Machine prête", "Remise au client", "Machine rentrée", "Check OK · facturer", ""];
+  function avance(r) {
+    var m = machine(r.machine), g = ETG[r.statut], t = iso(today());
+    if (g === 0) { if (!m) return go("envoyer/" + r.id); r.signeLe = t; otAuto(r); save(); toast("Ordre de travail créé"); return go("mail/ot/" + r.id); }
+    if (g === 1) { r.statut = "prete"; r.preteLe = t; if (m && m.etat === "check") m.etat = "pret"; }
+    else if (g === 2) { r.statut = "en_cours"; r.departLe = t; }
+    else if (g === 3) { r.statut = "check"; r.retourLe = t; if (m) m.etat = "check"; }
+    else if (g === 4) { if (r.statut === "check") { r.statut = "facture"; if (m) m.etat = "pret"; } save(); return go("facture/" + r.id); }
+    save(); VUES.encours();
+  }
+  VUES.encours = function () {
+    var R = DB.reservations.filter(function (r) { return ETG[r.statut] !== undefined; });
+    var act = R.filter(function (r) { return ETG[r.statut] < 5; }).sort(function (a, b) { return ETG[a.statut] - ETG[b.statut] || (a.debut < b.debut ? -1 : 1); });
+    var fin = R.filter(function (r) { return ETG[r.statut] === 5; });
+    function ligne(r) {
+      var m = machine(r.machine), g = ETG[r.statut], bt = r.statut === "facture" ? "Envoyer la facture" : g === 0 && !m ? "Choisir la machine" : BT6[g];
+      return '<div class="ec"><a class="ec-tx" href="#resa/' + r.id + '"><b>' + esc(r.client) + '</b><span class="mu">' + (m ? esc(m.modele) + " · N° " + esc(m.id) : "Machine à choisir") + " · " + fd(r.debut) + " → " + fd(r.fin) + "</span></a>" +
+        '<div class="ec-et">' + ET6.map(function (x, i) { return '<i class="' + (i < g ? "ok" : i === g ? "on" : "") + '"></i>'; }).join("") + "<span>" + ET6[g] + "</span></div>" +
+        (bt ? '<button class="btn" data-av="' + r.id + '">' + bt + "</button>" : "") + "</div>";
+    }
+    app.innerHTML = '<h1 class="ph1">En cours</h1>' +
+      (act.length ? '<p class="next">👉 Touchez le bouton rouge quand l\'étape est faite.</p>' + act.map(ligne).join("") : '<div class="card"><p style="margin:0">Aucune location en cours.</p><a class="btn" href="#caisse" style="margin-top:10px">Louer une machine</a></div>') +
+      (fin.length ? '<details class="card" style="margin-top:14px"><summary>Terminées · ' + fin.length + "</summary>" + fin.map(ligne).join("") + "</details>" : "") + pied();
+    app.querySelectorAll("[data-av]").forEach(function (b) { b.onclick = function () { avance(resa(b.dataset.av)); }; });
+    brancherPied();
   };
 
   /* Location en caisse : machine choisie → dates → client → transport → ticket et offre */
@@ -940,13 +968,11 @@
   /* Mode d'emploi pour un nouvel utilisateur */
   VUES.aide = function () {
     var E = [
-      ["Choisir la machine", "Un client appelle ou écrit. Dans « Machines », touchez le type demandé, puis la marque si le client en veut une, filtrez par hauteur de levée ou capacité, puis « Louer ». Touchez les dates, le client, le transport : le ticket se remplit et le prix se calcule. Touchez « Envoyer l'offre par e-mail »."],
-      ["Faire l'offre", "L'appli classe les machines libres de la plus adaptée à la moins adaptée. Choisissez-en une, avec ou sans transport : le prix se calcule seul. Touchez « Envoyer l'offre par e-mail »."],
-      ["Signature", "Le client signe avec le lien de l'e-mail. S'il est devant vous, ouvrez l'offre et faites-le signer sur l'écran. Dès la signature, l'ordre de travail est créé automatiquement."],
-      ["Ordre de travail", "Vérifiez-le (adresse, ce qu'il faut préparer) et envoyez-le à l'atelier par e-mail. L'atelier saisit ensuite la préparation : heures, état, photos."],
-      ["Transport et réception", "Organisez le transport (camion Neuwerth, transporteur ou le client vient). À la remise, faites signer la réception au client."],
-      ["Fin et reprise", "Quand le client annonce la fin, touchez « Fin annoncée », organisez la reprise, puis « Revenue » quand la machine est au dépôt."],
-      ["Check et facture", "L'atelier fait le check de retour et note les réparations éventuelles. Vous envoyez la facture finale : la location est terminée et la machine redevient « Prêt »."]
+      ["Louer", "Un client appelle. Dans « Louer », touchez le type de machine, la marque si besoin, puis « Louer » sur la machine."],
+      ["Dates, client, transport", "Touchez le premier et le dernier jour sur le calendrier, le client, puis « Il vient à Ardon » ou « On livre ». Le prix se calcule seul."],
+      ["Envoyer l'offre", "Vérifiez le ticket et touchez « Envoyer l'offre par e-mail »."],
+      ["En cours", "Toutes les locations sont dans « En cours ». Sur chaque ligne, un seul bouton : touchez-le quand l'étape est faite (le client a signé, la machine est prête, remise au client, rentrée, check OK)."],
+      ["Automatique", "Quand le client a signé, l'ordre de travail part par e-mail à l'atelier. Après le check, la facture est prête à envoyer."]
     ];
     app.innerHTML = '<div class="hd"><a class="back" href="#tableau">← À faire</a><button class="btn g sm" style="margin-left:auto" id="pr">Imprimer</button></div><h1 class="ph1">Mode d\'emploi</h1>' +
       '<p class="lead">Tout se fait depuis l\'écran <b>À faire</b> : chaque location affiche un seul bouton, celui de l\'action suivante. Suivez simplement les boutons.</p>' +
@@ -1040,7 +1066,7 @@
 
   VUES.reglages = function () {
     var g = DB.reglages;
-    app.innerHTML = '<h1 class="ph1">Réglages</h1><p class="lead">Conditions générales et livraison, jointes à chaque offre.</p>' +
+    app.innerHTML = '<h1 class="ph1">Réglages</h1><a class="btn g" href="#flotte">Machines et tarifs</a><a class="btn g" href="#planning" style="margin-top:8px">Planning</a><p class="lead" style="margin-top:14px">Conditions générales et livraison, jointes à chaque offre.</p>' +
       '<div class="card"><b>Conditions générales de location</b><p class="mu" style="margin:2px 0 8px">Texte d\'exemple : remplacez-le par vos CG.</p><textarea class="f" id="cg" style="min-height:220px">' + esc(g.cg) + "</textarea>" +
       '<label class="btn g" style="cursor:pointer">📎 Joindre les CG en PDF<input type="file" id="cgf" accept=".pdf" hidden></label><p class="mu" id="cgn" style="margin:6px 0 0">' + (g.cgFichier ? esc(g.cgFichier.nom) + ' · <a href="#" id="cgx" style="color:var(--ac)">retirer</a>' : "Aucun fichier.") + "</p></div>" +
       '<div class="card"><b>E-mail de l\'atelier</b><p class="mu" style="margin:2px 0 8px">Les ordres de travail partent à cette adresse.</p><input class="f" id="ma" type="email" value="' + esc(g.mailAtelier || "") + '" placeholder="atelier@…"></div>' +

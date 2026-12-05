@@ -9,18 +9,12 @@ Elle reprend l'« Espace loueur » de NautiConnect, adapté au matériel de manu
 Étape suivante : une page d'export (par ex. `location.json`) sur admin.neuwerth.ch, que l'appli lira à la place de `data.js`.
 Le bouton « Réinitialiser » remet la démo à zéro.
 
-## Version loueur (pour un novice)
-Seule la partie Neuwerth est affichée. Le bouton **? Aide** en haut ouvre le mode d'emploi pas à pas (imprimable).
+## Version loueur (simple, pour un novice)
+Deux onglets seulement. Le bouton **? Aide** ouvre le mode d'emploi, la roue dentée ouvre les réglages (machines et tarifs, planning, CG, zones, adresse de l'atelier).
 
-1. **Machines** (écran d'accueil, comme une caisse) : une grande tuile par type de machine (élévateur à contrepoids, robot à verre, mini-grue, nacelle élévatrice, rétractable, latérale, gerbeur électrique, transpalette électrique et manuelle). On touche le type, on filtre par hauteur de levée et capacité, on touche « Louer ». Puis 4 écrans à toucher, comme une caisse : dates sur le calendrier, client (tuiles des clients connus ou nouveau), transport (enlèvement à Ardon ou livraison par région), et l'offre. Un ticket en bas montre les choix et le total. Chaque machine a 5 tarifs (jour, semaine, mois, 6 mois, année, modifiables dans Flotte) : le prix le plus avantageux pour la période touchée sur le calendrier se calcule seul.
-   Sans machine précise :
-   Ensuite un formulaire guidé (client, besoin, dates en touchant le calendrier, livraison ou enlèvement à Ardon).
-2. **Faire l'offre** : l'appli classe les machines libres sur ces dates selon le besoin. On en choisit une, avec ou sans transport, le prix se calcule.
-3. **Envoyer l'offre par e-mail** : le client la signe par le lien, ou sur place sur l'écran.
-4. À la signature, l'**ordre de travail** est créé tout seul (adresse de livraison, ce qu'il faut préparer). Un bouton l'envoie à l'adresse de l'atelier (Réglages).
-5. Ensuite : préparation atelier, transport, réception signée, fin, reprise, check de retour, facture finale.
+1. **Louer** (comme une caisse) : on touche le type de machine, la marque si besoin, puis « Louer » sur la machine. Ensuite 4 écrans à toucher : dates sur le calendrier, client, transport (enlèvement à Ardon ou livraison par région), offre. Un ticket montre les choix et le total. Chaque machine a 5 tarifs (jour, semaine, mois, 6 mois, année) : le prix le plus avantageux pour la période se calcule seul.
+2. **En cours** : une ligne par location, 6 étapes (Offre envoyée → Signée · atelier → Prête → Chez le client → Rentrée → Terminée) et un seul bouton pour passer à la suivante. Quand le client a signé, l'ordre de travail est créé et l'e-mail à l'atelier est prêt. Après le check, la facture est prête à envoyer.
 
-Chaque location affiche « 👉 Que faire maintenant ? » avec le bouton de l'étape suivante.
 Les e-mails sont préparés dans la messagerie (lien mailto) : la démo n'a pas de serveur pour les envoyer seule.
 
 ## Fichiers
