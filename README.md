@@ -13,7 +13,7 @@ Le bouton « Réinitialiser » remet la démo à zéro.
 Deux onglets seulement. Le bouton **? Aide** ouvre le mode d'emploi, la roue dentée ouvre les réglages (machines et tarifs, planning, CG, zones, adresse de l'atelier).
 
 1. **Louer** (comme une caisse) : on touche le type de machine, la marque si besoin, puis « Louer » sur la machine. Ensuite 4 écrans à toucher : dates sur le calendrier, client, transport (enlèvement à Ardon ou livraison par région), offre. Un ticket montre les choix et le total. Chaque machine a 5 tarifs (jour, semaine, mois, 6 mois, année) : le prix le plus avantageux pour la période se calcule seul.
-2. **En cours** : une ligne par location, 6 étapes (Offre envoyée → Signée · atelier → Prête → Chez le client → Rentrée → Terminée) et un seul bouton pour passer à la suivante. Quand le client a signé, l'ordre de travail est créé et l'e-mail à l'atelier est prêt. Après le check, la facture est prête à envoyer.
+2. **En cours** : une ligne par location, 6 étapes et un seul bouton : Le client a signé (ordre de travail créé, à vérifier et envoyer à l’atelier) → Check départ (points OK/à signaler, compteur, photos, visa) → Remise au client → Machine rentrée (check retour, réparations) → facture.
 
 Les e-mails sont préparés dans la messagerie (lien mailto) : la démo n'a pas de serveur pour les envoyer seule.
 

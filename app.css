@@ -252,3 +252,4 @@ button.ct{font:inherit;cursor:pointer}
 .ec-et span{margin-left:6px;font-weight:700;font-size:14px}
 .ec .btn{margin-top:0}
 #nav a{flex:1}
+.ec-lk{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:14px}.ec-lk a{color:var(--ac);font-weight:700}

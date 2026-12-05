@@ -620,7 +620,7 @@
       corps = "Bonjour " + r.contact + ",\n\nMerci pour votre demande. Voici notre offre pour la location de : " + m.nom + ", du " + fd(r.debut) + " au " + fd(r.fin) + ".\n\nTotal : " + chf(calcul(m, r.debut, r.fin, r.mode, r.zone, r.remise).ttc) + " TTC.\n" + (r.message ? "\n" + r.message + "\n" : "") +
         "\nLire et signer l'offre en ligne : " + lienApp("offre/" + r.id) + "\n\nAvec nos meilleures salutations,\nNeuwerth Logistics SA · 027 305 33 33";
     }
-    app.innerHTML = '<div class="hd"><a class="back" href="#resa/' + r.id + '">← Location</a></div><h1 class="ph1">' + (type === "ot" ? "Envoyé à l'atelier" : "Offre envoyée") + "</h1>" +
+    app.innerHTML = '<div class="hd"><a class="back" href="#encours">← En cours</a></div><h1 class="ph1">' + (type === "ot" ? "Envoyé à l'atelier" : "Offre envoyée") + "</h1>" +
       '<p class="lead">' + (type === "ot" ? "L'ordre de travail part par e-mail à l'atelier." : "Le client reçoit l'offre par e-mail, avec un lien pour la signer en ligne.") + "</p>" +
       '<div class="mail"><div class="mh"><span class="mu">À</span> ' + (to ? esc(to) : '<input class="f" id="to" type="email" placeholder="e-mail de l\'atelier" style="margin:0">') + '</div><div class="mh"><span class="mu">Objet</span> <b>' + esc(sujet) + '</b></div><div class="mb">' + esc(corps).replace(/\n/g, "<br>") + "</div></div>" +
       '<a class="btn" id="mt">Ouvrir dans ma messagerie</a><p class="mu" style="text-align:center">Dans la démo, l\'e-mail n\'est pas envoyé automatiquement : ce bouton le prépare dans votre messagerie.</p>' +
@@ -684,8 +684,8 @@
     if (r.statut !== "ot" && r.statut !== "check") return go("resa/" + r.id);
     var m = machine(r.machine), type = r.statut === "check" ? "retour" : "depart", st = {}, photos = [], rep = [];
     var dep = DB.edl.filter(function (e) { return e.resa === r.id && e.type === "depart"; })[0];
-    app.innerHTML = '<div class="hd"><a class="back" href="#resa/' + r.id + '">← Location</a></div>' +
-      '<h1 class="ph1">' + (type === "depart" ? "Préparation atelier" : "Check de retour") + '</h1><p class="lead">' + (r.ot ? esc(r.ot.no) + " · " : "") + esc(m.nom) + " · N° " + esc(m.id) + "<br>" + esc(r.client) + " · " + periode(r) + "</p>" +
+    app.innerHTML = '<div class="hd"><a class="back" href="#encours">← En cours</a></div>' +
+      '<h1 class="ph1">' + (type === "depart" ? "Check départ" : "Check retour") + '</h1><p class="lead">' + (r.ot ? esc(r.ot.no) + " · " : "") + esc(m.nom) + " · N° " + esc(m.id) + "<br>" + esc(r.client) + " · " + periode(r) + "</p>" +
       (type === "depart" && r.ot ? otResume(r) : "") +
       (type === "retour" && dep ? '<p class="note">Au départ : ' + esc(dep.compteur) + " h, batterie " + esc(dep.batterie) + " %" + (dep.remarque ? ", " + esc(dep.remarque) : "") + "</p>" : "") +
       '<div class="card">' + POINTS.map(function (p, i) { return '<div class="ck"><span>' + esc(p) + '</span><div class="seg"><button class="ok" data-i="' + i + '" data-v="ok">OK</button><button class="ko" data-i="' + i + '" data-v="ko">À signaler</button></div></div>'; }).join("") + "</div>" +
@@ -695,7 +695,7 @@
       (type === "retour" ? '<div class="card"><b>Réparations à facturer</b><p class="mu" style="margin:2px 0 8px">Dommages hors usure normale (CG art. 4). Laissez vide si rien à facturer.</p><div id="rl"></div>' +
         '<div class="row"><input class="f" id="rd" placeholder="Désignation (ex. rétroviseur)" style="flex:3"><input class="f" id="rp" type="number" min="0" placeholder="CHF"></div><button type="button" class="btn g sm" id="ra">+ Ajouter</button></div>' : "") +
       '<div class="card"><label class="l" for="vs">Visa du mécanicien</label><input class="f" id="vs" placeholder="Nom"></div>' +
-      '<button class="btn" id="ok">' + (type === "depart" ? "Machine prête au départ" : "Check terminé") + "</button>";
+      '<button class="btn" id="ok">' + (type === "depart" ? "Check départ OK : machine prête" : "Check retour terminé") + "</button>";
     app.querySelectorAll(".seg button").forEach(function (b) {
       b.onclick = function () { st[b.dataset.i] = b.dataset.v; b.parentNode.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); }); };
     });
@@ -716,7 +716,7 @@
       m.heures = Math.max(m.heures, cp);
       if (type === "depart") { r.statut = "prete"; if (m.etat === "check") m.etat = "pret"; }
       else { r.statut = "facture"; r.reparations = rep; m.etat = "pret"; }
-      save(); toast(type === "depart" ? "Machine prête : organisez le transport" : "Check terminé : machine prête, facture à établir"); go("resa/" + r.id);
+      save(); toast(type === "depart" ? "Check départ enregistré : machine prête" : "Check retour enregistré : facture prête"); go(type === "depart" ? "encours" : "facture/" + r.id);
     };
   };
 
@@ -725,7 +725,7 @@
     var r = resa(id); if (!r) return go("tableau");
     if (r.statut !== "prete" && r.statut !== "fin") return go("resa/" + r.id);
     var sens = r.statut === "prete" ? "aller" : "retour", t = (r.transports || {})[sens] || {}, qui = t.qui || (r.mode === "livraison" ? "interne" : "client");
-    app.innerHTML = '<div class="hd"><a class="back" href="#resa/' + r.id + '">← Location</a></div><h1 class="ph1">' + (sens === "aller" ? "Transport aller" : "Reprise") + '</h1><p class="lead">' + esc(machine(r.machine).nom) + " · " + esc(r.client) + "<br>" + (r.mode === "livraison" ? "Chantier : " + esc(r.adresse) : "Le client a choisi l'enlèvement au dépôt") + "</p>" +
+    app.innerHTML = '<div class="hd"><a class="back" href="#encours">← En cours</a></div><h1 class="ph1">' + (sens === "aller" ? "Transport aller" : "Reprise") + '</h1><p class="lead">' + esc(machine(r.machine).nom) + " · " + esc(r.client) + "<br>" + (r.mode === "livraison" ? "Chantier : " + esc(r.adresse) : "Le client a choisi l'enlèvement au dépôt") + "</p>" +
       '<div class="card"><label class="l">Qui transporte ?</label><div class="chips" style="margin-top:0">' + [["interne", "Camion Neuwerth"], ["externe", "Transporteur externe"], ["client", sens === "aller" ? "Le client vient la chercher" : "Le client la ramène"]].map(function (x) { return '<button type="button" class="chip' + (qui === x[0] ? " on" : "") + '" data-q="' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div>" +
       '<div id="exW"' + (qui === "externe" ? "" : " hidden") + '><label class="l" for="tr">Transporteur</label><input class="f" id="tr" value="' + esc(t.transporteur || "") + '" placeholder="Nom du transporteur"></div>' +
       '<div id="chW"' + (qui === "interne" ? "" : " hidden") + '><label class="l" for="ch">Chauffeur</label><input class="f" id="ch" value="' + esc(t.chauffeur || "") + '" placeholder="Nom du chauffeur"></div>' +
@@ -746,7 +746,7 @@
   VUES.reception = function (id) {
     var r = resa(id); if (!r || r.statut !== "livraison") return go(r ? "resa/" + r.id : "tableau");
     var m = machine(r.machine), dep = DB.edl.filter(function (e) { return e.resa === r.id && e.type === "depart"; })[0];
-    app.innerHTML = '<div class="hd"><a class="back" href="#resa/' + r.id + '">← Location</a></div><h1 class="ph1">Réception par le client</h1>' +
+    app.innerHTML = '<div class="hd"><a class="back" href="#encours">← En cours</a></div><h1 class="ph1">Réception par le client</h1>' +
       '<div class="card"><b>' + esc(m.nom) + " · N° " + esc(m.id) + '</b><div class="mu">' + esc(r.client) + " · " + periode(r) + "</div>" +
       (dep ? '<p style="margin:8px 0 0">Compteur au départ : <b>' + esc(dep.compteur) + " h</b> · batterie / carburant : <b>" + esc(dep.batterie) + " %</b>" + (dep.remarque ? "<br>État : " + esc(dep.remarque) : "") + "</p>" + (dep.photos && dep.photos.length ? '<div class="phs">' + dep.photos.map(function (s) { return '<img src="' + s + '" alt="">'; }).join("") + "</div>" : "") : "") + "</div>" +
       '<div class="card"><label class="l" for="sn">Reçue par</label><input class="f" id="sn" value="' + esc(r.contact) + '">' +
@@ -829,14 +829,14 @@
   /* En cours : une ligne par location, 6 étapes, un seul bouton pour passer à la suivante */
   var ETG = { demande: 0, offre: 0, signee: 1, ot: 1, prete: 2, livraison: 2, en_cours: 3, fin: 3, reprise: 3, check: 4, facture: 4, terminee: 5 };
   var ET6 = ["Offre envoyée", "Signée · atelier", "Prête", "Chez le client", "Rentrée", "Terminée"];
-  var BT6 = ["Le client a signé", "Machine prête", "Remise au client", "Machine rentrée", "Check OK · facturer", ""];
+  var BT6 = ["Le client a signé", "Check départ (atelier)", "Remise au client", "Machine rentrée", "Check retour (atelier)", ""];
   function avance(r) {
     var m = machine(r.machine), g = ETG[r.statut], t = iso(today());
-    if (g === 0) { if (!m) return go("envoyer/" + r.id); r.signeLe = t; otAuto(r); save(); toast("Ordre de travail créé"); return go("mail/ot/" + r.id); }
-    if (g === 1) { r.statut = "prete"; r.preteLe = t; if (m && m.etat === "check") m.etat = "pret"; }
+    if (g === 0) { if (!m) return go("envoyer/" + r.id); r.signeLe = t; otAuto(r); save(); toast("Ordre de travail créé : vérifiez-le"); return go("ot/" + r.id + "/modif"); }
+    if (g === 1) { if (r.statut === "signee") otAuto(r); save(); return go("atelier/" + r.id); }
     else if (g === 2) { r.statut = "en_cours"; r.departLe = t; }
-    else if (g === 3) { r.statut = "check"; r.retourLe = t; if (m) m.etat = "check"; }
-    else if (g === 4) { if (r.statut === "check") { r.statut = "facture"; if (m) m.etat = "pret"; } save(); return go("facture/" + r.id); }
+    else if (g === 3) { r.statut = "check"; r.retourLe = t; if (m) m.etat = "check"; save(); return go("atelier/" + r.id); }
+    else if (g === 4) { save(); return go(r.statut === "check" ? "atelier/" + r.id : "facture/" + r.id); }
     save(); VUES.encours();
   }
   VUES.encours = function () {
@@ -847,7 +847,9 @@
       var m = machine(r.machine), g = ETG[r.statut], bt = r.statut === "facture" ? "Envoyer la facture" : g === 0 && !m ? "Choisir la machine" : BT6[g];
       return '<div class="ec"><a class="ec-tx" href="#resa/' + r.id + '"><b>' + esc(r.client) + '</b><span class="mu">' + (m ? esc(m.modele) + " · N° " + esc(m.id) : "Machine à choisir") + " · " + fd(r.debut) + " → " + fd(r.fin) + "</span></a>" +
         '<div class="ec-et">' + ET6.map(function (x, i) { return '<i class="' + (i < g ? "ok" : i === g ? "on" : "") + '"></i>'; }).join("") + "<span>" + ET6[g] + "</span></div>" +
-        (bt ? '<button class="btn" data-av="' + r.id + '">' + bt + "</button>" : "") + "</div>";
+        (bt ? '<button class="btn" data-av="' + r.id + '">' + bt + "</button>" : "") +
+        (r.ot || g === 0 ? '<div class="ec-lk">' + (g === 0 ? '<a href="#offre/' + r.id + '">Voir l\'offre</a>' : "") + (r.ot ? '<a href="#ot/' + r.id + '">Ordre de travail</a>' : "") +
+          DB.edl.filter(function (e) { return e.resa === r.id; }).map(function (e) { return '<a href="#resa/' + r.id + '">Check ' + (e.type === "depart" ? "départ" : "retour") + " ✓</a>"; }).join("") + "</div>" : "") + "</div>";
     }
     app.innerHTML = '<h1 class="ph1">En cours</h1>' +
       (act.length ? '<p class="next">👉 Touchez le bouton rouge quand l\'étape est faite.</p>' + act.map(ligne).join("") : '<div class="card"><p style="margin:0">Aucune location en cours.</p><a class="btn" href="#caisse" style="margin-top:10px">Louer une machine</a></div>') +
@@ -993,7 +995,7 @@
     var r = resa(id); if (!r || RANG[r.statut] < RANG.signee) return go(r ? "resa/" + r.id : "tableau");
     var m = machine(r.machine), o = r.ot;
     if (o && !modif) {
-      app.innerHTML = '<div class="hd"><a class="back" href="#resa/' + r.id + '">← Location</a><button class="btn g sm" style="margin-left:auto" id="pr">Imprimer</button></div>' +
+      app.innerHTML = '<div class="hd"><a class="back" href="#encours">← En cours</a><button class="btn g sm" style="margin-left:auto" id="pr">Imprimer</button></div>' +
         '<article class="doc"><div class="doc-h"><div class="logo" style="color:var(--tx)">NEUWERTH<b>ATELIER</b></div><div class="mu" style="text-align:right;font-size:12px">Créé le ' + fdl(o.cree) + "</div></div>" +
         '<h2 class="h2" style="margin-top:10px">Ordre de travail ' + esc(o.no) + "</h2><p class=\"mu\" style=\"margin:0\">Préparation pour location</p>" +
         '<dl class="spec" style="margin:12px 0">' +
@@ -1010,7 +1012,7 @@
       return;
     }
     var liv = o ? o.livraison : r.mode === "livraison", pre = o || {};
-    app.innerHTML = '<div class="hd"><a class="back" href="#resa/' + r.id + '">← Location</a></div><h1 class="ph1">Ordre de travail</h1><p class="lead">Préparation de ' + esc(m.nom) + " (N° " + esc(m.id) + ") pour " + esc(r.client) + "</p>" +
+    app.innerHTML = '<div class="hd"><a class="back" href="#encours">← En cours</a></div><h1 class="ph1">Ordre de travail</h1><p class="lead">Préparation de ' + esc(m.nom) + " (N° " + esc(m.id) + ") pour " + esc(r.client) + "</p>" +
       '<div class="card"><b>Livraison</b><div class="chips"><button type="button" class="chip' + (liv ? " on" : "") + '" data-lv="1">Livraison sur chantier</button><button type="button" class="chip' + (liv ? "" : " on") + '" data-lv="0">Enlèvement au dépôt</button></div>' +
       '<div id="adW"' + (liv ? "" : " hidden") + '><label class="l" for="ad">Adresse de livraison</label><textarea class="f" id="ad" style="min-height:60px">' + esc(pre.adresse || r.adresse) + '</textarea><label class="l" for="ac">Accès / horaires</label><input class="f" id="ac" value="' + esc(pre.acces || "") + '" placeholder="Quai n° 3, livraison avant 8 h…"></div>' +
       '<div class="row"><div><label class="l" for="ct">Contact sur place</label><input class="f" id="ct" value="' + esc(r.contact) + '"></div><div><label class="l" for="tl">Téléphone</label><input class="f" id="tl" value="' + esc(r.tel) + '"></div></div>' +
