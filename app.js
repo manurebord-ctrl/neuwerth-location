@@ -14,7 +14,7 @@
   /* ---------- données ---------- */
   /* Démo vide : aucune réservation, toutes les machines prêtes (sauf location longue). « Exemples » recharge des locations fictives. */
   function vide() { var x = NW_SEED(); x.reservations = []; x.edl = []; x.moi = { client: "", contact: "", tel: "", email: "" }; x.machines.forEach(function (m) { if (m.etat !== "longue") m.etat = "pret"; }); return x; }
-  function load() { try { var x = JSON.parse(localStorage.getItem(KEY)); if (x && x.machines) { var sd = NW_SEED(); x.categories = sd.categories; sd.machines.forEach(function (m) { if (!x.machines.some(function (y) { return y.id === m.id; })) x.machines.push(m); }); return x; } } catch (e) {} return vide(); }
+  function load() { try { var x = JSON.parse(localStorage.getItem(KEY)); if (x && x.machines) { var sd = NW_SEED(); x.categories = sd.categories; sd.machines.forEach(function (m) { var y = x.machines.filter(function (z) { return z.id === m.id; })[0]; if (!y) x.machines.push(m); else ["marque", "modele", "nom", "cat", "icone", "specs", "cap", "lev", "permis"].forEach(function (k) { y[k] = m[k]; }); }); return x; } } catch (e) {} return vide(); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) { toast("Mémoire du navigateur pleine : fichier ou photos non gardés"); } }
   function reset(ex) { DB = ex ? NW_SEED() : vide(); save(); toast(ex ? "Exemples chargés" : "Démo remise à zéro"); go("caisse"); }
   function machine(id) { return DB.machines.filter(function (m) { return m.id === id; })[0]; }
@@ -807,7 +807,7 @@
         '<label class="l">Classer par</label><div class="chips" style="margin-top:4px"><button class="chip' + (tri === "lev" ? " on" : "") + '" data-tr="lev">Hauteur de levée</button><button class="chip' + (tri === "cap" ? " on" : "") + '" data-tr="cap">Capacité</button></div></div>' +
         (ms.length ? ms.map(function (m) {
           var e = etatMachine(m), ok = m.etat !== "longue";
-          return '<div class="cm"><div class="img fl">' + icone(m.icone) + '</div><div class="cm-tx"><b>' + esc(m.marque + " " + m.modele) + '</b><span class="mu">N° ' + esc(m.id) + (m.specs && m.specs["Année"] ? " · " + esc(m.specs["Année"]) : "") + '</span><div class="cm-sp"><span>↕ <b>' + mtr(m.lev) + "</b></span><span>⚖ <b>" + m.cap.toLocaleString("fr-CH") + ' kg</b></span></div><span class="pill ' + e[1] + '">' + e[0] + "</span></div>" +
+          return '<div class="cm"><div class="img fl">' + icone(m.icone) + '</div><div class="cm-tx"><b>' + esc(m.modele.toUpperCase().indexOf(m.marque.toUpperCase()) === 0 ? m.modele : m.marque + " " + m.modele) + '</b><span class="mu">N° ' + esc(m.id) + (m.specs && m.specs["Année"] ? " · " + esc(m.specs["Année"]) : "") + '</span><div class="cm-sp"><span>↕ <b>' + mtr(m.lev) + "</b></span><span>⚖ <b>" + m.cap.toLocaleString("fr-CH") + ' kg</b></span></div><span class="pill ' + e[1] + '">' + e[0] + "</span></div>" +
             (ok ? '<a class="btn sm" href="#appel/m/' + m.id + '">Louer</a>' : '<span class="mu" style="font-size:12px;max-width:80px;text-align:right">Pas disponible</span>') + "</div>";
         }).join("") : '<p class="mu">Aucune machine de location avec ces choix. Touchez « Toutes ».</p>')
         : '<div class="card"><p style="margin:0">Aucune machine de ce type dans la flotte de location pour l\'instant.</p><p class="mu" style="margin:6px 0 0">Vous pouvez quand même noter la demande : elle arrive dans « À faire ».</p></div>') +
