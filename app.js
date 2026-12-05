@@ -6,15 +6,17 @@
    Réservations, clients et tarifs : fictifs. Tout reste dans le navigateur (localStorage). */
 (function () {
   "use strict";
-  var KEY = "nw-demo-v7", MKEY = "nw-mode", TVA = 0.081;
+  var KEY = "nw-demo-v8", MKEY = "nw-mode", TVA = 0.081;
   var DB = load(), MODE = localStorage.getItem(MKEY) || "client";
   var app = document.getElementById("app"), nav = document.getElementById("nav");
   var catFiltre = "", recherche = "";
 
   /* ---------- données ---------- */
-  function load() { try { var x = JSON.parse(localStorage.getItem(KEY)); if (x && x.machines) return x; } catch (e) {} return NW_SEED(); }
+  /* Démo vide : aucune réservation, toutes les machines prêtes (sauf location longue). « Exemples » recharge des locations fictives. */
+  function vide() { var x = NW_SEED(); x.reservations = []; x.edl = []; x.moi = { client: "", contact: "", tel: "", email: "" }; x.machines.forEach(function (m) { if (m.etat !== "longue") m.etat = "pret"; }); return x; }
+  function load() { try { var x = JSON.parse(localStorage.getItem(KEY)); if (x && x.machines) return x; } catch (e) {} return vide(); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) { toast("Mémoire du navigateur pleine : fichier ou photos non gardés"); } }
-  function reset() { localStorage.removeItem(KEY); DB = NW_SEED(); save(); toast("Démo réinitialisée"); go(MODE === "pro" ? "tableau" : "accueil"); }
+  function reset(ex) { DB = ex ? NW_SEED() : vide(); save(); toast(ex ? "Exemples chargés" : "Démo remise à zéro"); go(MODE === "pro" ? "tableau" : "accueil"); }
   function machine(id) { return DB.machines.filter(function (m) { return m.id === id; })[0]; }
   function resa(id) { return DB.reservations.filter(function (r) { return r.id === id; })[0]; }
   function cat(id) { return DB.categories.filter(function (c) { return c.id === id; })[0] || { nom: "" }; }
@@ -162,8 +164,9 @@
     window.scrollTo(0, 0);
   }
   window.addEventListener("hashchange", render);
-  function pied() { return '<p class="mu" style="text-align:center;margin-top:20px">Démo : vraies machines, tarifs et réservations fictifs. <a href="#" class="rst" style="color:var(--ac);font-weight:700">Réinitialiser</a></p>'; }
-  function brancherPied() { app.querySelectorAll(".rst").forEach(function (a) { a.onclick = function (e) { e.preventDefault(); reset(); }; }); }
+  function pied() { return '<p class="mu" style="text-align:center;margin-top:20px">Démo : vraies machines, tarifs fictifs.<br><a href="#" class="rst" style="color:var(--ac);font-weight:700">Remettre à zéro</a> · <a href="#" class="rst" data-ex="1" style="color:var(--ac);font-weight:700">Charger des exemples</a></p>'; }
+  function brancherPied() { app.querySelectorAll(".rst").forEach(function (a) { a.onclick = function (e) { e.preventDefault(); if (confirmer(a.dataset.ex)) reset(!!a.dataset.ex); }; }); }
+  function confirmer(ex) { return DB.reservations.length === 0 || window.confirm(ex ? "Remplacer les données par des exemples ?" : "Effacer toutes les demandes et locations ?"); }
 
   /* ================= CÔTÉ CLIENT ================= */
   function visibles() { return DB.machines.filter(function (m) { return m.visible; }); }
@@ -343,7 +346,7 @@
           (RANG[r.statut] >= RANG.signee ? '<div class="row" style="margin-top:8px"><a class="btn g sm" href="#offre/' + r.id + '">Offre signée</a>' + (r.factureLe ? '<a class="btn g sm" href="#facture/' + r.id + '">Facture</a>' : "") + "</div>" : "") +
           (r.statut === "terminee" && !r.avis ? '<div style="margin-top:8px"><span class="mu">Votre avis : </span>' + [1, 2, 3, 4, 5].map(function (n) { return '<button class="chip" data-av="' + r.id + '" data-n="' + n + '">' + n + " ★</button>"; }).join(" ") + "</div>" : "") +
           (r.avis ? '<p class="mu" style="margin:6px 0 0">Votre note : ' + "★".repeat(r.avis) + "</p>" : "") + "</div>";
-      }).join("") : '<p class="empty">Aucune location pour l\'instant.<br><a class="btn sm" style="margin-top:10px" href="#catalogue">Voir le catalogue</a></p>');
+      }).join("") : '<p class="empty">Aucune demande pour l\'instant.<br><a class="btn sm" style="margin-top:10px" href="#demande">Demander une offre</a></p>');
     app.querySelectorAll("[data-an]").forEach(function (b) { b.onclick = function () { resa(b.dataset.an).statut = "annulee"; save(); toast("Demande annulée"); render(); }; });
     app.querySelectorAll("[data-fin]").forEach(function (b) { b.onclick = function () { var r = resa(b.dataset.fin); r.statut = "fin"; r.finLe = iso(today()); save(); toast("Fin de location confirmée : Neuwerth organise la reprise"); render(); }; });
     app.querySelectorAll("[data-av]").forEach(function (b) { b.onclick = function () { resa(b.dataset.av).avis = +b.dataset.n; save(); toast("Merci pour votre avis"); render(); }; });
