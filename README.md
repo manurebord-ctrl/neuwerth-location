@@ -10,13 +10,13 @@ Elle reprend l'« Espace loueur » de NautiConnect, adapté au matériel de manu
 Le bouton « Réinitialiser » remet la démo à zéro.
 
 ## Parcours de location
-1. **Demande** : en ligne (le client choisit une machine proposée, voit son offre instantanée : durée, prix, livraison) ou au téléphone (« Appel client » : on note le besoin et on choisit la machine libre).
-2. **Offre** avec les conditions générales (texte ou PDF dans Réglages) et une pièce jointe, signée en ligne par le client.
-3. **Ordre de travail** pour l'atelier : adresse de livraison, accès, contact sur place, date, liste de ce qu'il faut préparer. Imprimable.
-4. **Préparation atelier** : contrôle point par point, heures, batterie, photos, visa.
-5. **Transport aller** (camion Neuwerth, transporteur externe ou enlèvement par le client), puis **réception** signée par le client.
-6. **Fin de location** confirmée par le client, **reprise** organisée, machine revenue à l'atelier.
-7. **Check de retour** avec réparations à facturer, puis **facture finale**.
+1. **Demande d'offre du client** : son besoin (type de machine, charge, hauteur, intérieur ou extérieur), la durée en touchant le calendrier, livraison ou enlèvement à Ardon. Pas besoin de choisir une machine précise.
+2. **Offre de Neuwerth** : l'appli propose les machines libres sur ces dates qui conviennent au besoin. On en choisit une, avec ou sans transport, le prix se calcule.
+3. **E-mail au client** avec le lien pour lire l'offre et les conditions générales, et la **signer en ligne**.
+4. **Ordre de travail** généré à partir de la demande signée (adresse de livraison, ce qu'il faut préparer) et **envoyé par e-mail à l'atelier** (adresse dans Réglages).
+5. Préparation atelier, transport aller, réception signée, fin de location, reprise, check de retour, facture finale.
+
+Les e-mails sont préparés dans la messagerie (lien mailto) : la démo n'a pas de serveur pour les envoyer seule.
 
 Vue Neuwerth : tableau « À faire », planning, flotte (Prêt / En check / En location, machine proposée ou non, tarifs), réglages (CG, zones de livraison), statistiques et export CSV.
 

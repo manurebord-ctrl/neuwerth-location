@@ -6,7 +6,7 @@
    Réservations, clients et tarifs : fictifs. Tout reste dans le navigateur (localStorage). */
 (function () {
   "use strict";
-  var KEY = "nw-demo-v5", MKEY = "nw-mode", TVA = 0.081;
+  var KEY = "nw-demo-v7", MKEY = "nw-mode", TVA = 0.081;
   var DB = load(), MODE = localStorage.getItem(MKEY) || "client";
   var app = document.getElementById("app"), nav = document.getElementById("nav");
   var catFiltre = "", recherche = "";
@@ -18,6 +18,11 @@
   function machine(id) { return DB.machines.filter(function (m) { return m.id === id; })[0]; }
   function resa(id) { return DB.reservations.filter(function (r) { return r.id === id; })[0]; }
   function cat(id) { return DB.categories.filter(function (c) { return c.id === id; })[0] || { nom: "" }; }
+  /* Une demande peut arriver sans machine : Neuwerth la choisit en faisant l'offre */
+  function mr(r) { var m = machine(r.machine); if (m) return m; var c = cat(r.besoin && r.besoin.cat); return { id: "—", nom: "À choisir · " + (c.nom || "machine"), modele: c.nom || "À choisir", cat: r.besoin && r.besoin.cat, tarif: { jour: 0, semaine: 0, mois: 0 }, specs: {}, heures: 0, etat: "pret" }; }
+  function besoinTx(b) { if (!b) return ""; return [cat(b.cat).nom, b.charge ? "charge " + b.charge + " kg" : "", b.hauteur ? "levée " + b.hauteur + " m" : "", b.usage ? b.usage.toLowerCase() : ""].filter(Boolean).join(" · "); }
+  function convient(m, b) { return !b || ((!b.cat || m.cat === b.cat) && (!b.charge || m.cap >= b.charge) && (!b.hauteur || m.lev >= b.hauteur * 1000)); }
+  function liberee(m, a, b, sauf) { if (m.etat === "longue") return false; for (var j = a; j <= b; j = addD(j, 1)) if (occupe(m.id, j, sauf)) return false; return true; }
   function zone(id) { return DB.zones.filter(function (z) { return z.id === id; })[0]; }
   function uid() { return "r" + Date.now().toString(36); }
 
@@ -121,20 +126,21 @@
     demandes: '<path d="M4 4h16v12H8l-4 4z"/><path d="M8 9h8M8 12h5"/>',
     planning: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 13h3M13 13h5M8 17h8"/>',
     flotte: '<path d="M4 18V8h7l4 6v4"/><path d="M18 4v14M18 16h4"/><circle cx="7" cy="19" r="2"/><circle cx="13" cy="19" r="2"/>',
+    demande: '<path d="M4 4h16v12H8l-4 4z"/><path d="M12 7v6M9 10h6"/>',
     reglages: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
     stats: '<path d="M4 19l5-6 4 3 7-9"/><path d="M15 7h5v5"/>'
   };
   function ni(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + NI[n] + "</svg>"; }
 
   /* ---------- navigation ---------- */
-  var PRO = { tableau: 1, demandes: 1, planning: 1, flotte: 1, reglages: 1, stats: 1, resa: 1, ot: 1, atelier: 1, envoyer: 1, appel: 1, transport: 1, reception: 1 }, PARTAGE = { offre: 1, facture: 1 };
+  var PRO = { tableau: 1, demandes: 1, planning: 1, flotte: 1, reglages: 1, stats: 1, resa: 1, ot: 1, mail: 1, atelier: 1, envoyer: 1, appel: 1, transport: 1, reception: 1 }, PARTAGE = { offre: 1, facture: 1 };
   function renderNav(route) {
     var items = MODE === "pro"
       ? [["tableau", "À faire"], ["planning", "Planning"], ["flotte", "Flotte"], ["reglages", "Réglages"]]
-      : [["accueil", "Accueil"], ["catalogue", "Catalogue"], ["mes", "Mes locations"]];
+      : [["accueil", "Accueil"], ["demande", "Demander"], ["catalogue", "Machines"], ["mes", "Mes offres"]];
     var nd = DB.reservations.filter(function (r) { return r.statut === "demande"; }).length;
     var ns = DB.reservations.filter(function (r) { return r.statut === "offre" && (r.moi || r.client === DB.moi.client); }).length;
-    var parent = { machine: "catalogue", reserver: "catalogue", offre: MODE === "pro" ? "tableau" : "mes", resa: "planning", ot: "tableau", atelier: "tableau", transport: "tableau", reception: "tableau", facture: "tableau", envoyer: "tableau", appel: "tableau", stats: "reglages", demandes: "tableau" };
+    var parent = { machine: "catalogue", reserver: "catalogue", offre: MODE === "pro" ? "tableau" : "mes", resa: "planning", mail: "tableau", ot: "tableau", atelier: "tableau", transport: "tableau", reception: "tableau", facture: "tableau", envoyer: "tableau", appel: "tableau", stats: "reglages", demandes: "tableau" };
     nav.innerHTML = items.map(function (i) {
       var on = route === i[0] || parent[route] === i[0], b = i[0] === "tableau" ? afaire() : i[0] === "mes" ? ns : 0;
       return '<a href="#' + i[0] + '"' + (on ? ' class="on" aria-current="page"' : "") + ">" + ni(i[0]) + i[1] + (b ? "<em>" + b + "</em>" : "") + "</a>";
@@ -164,25 +170,20 @@
   function carteMachine(m) {
     var t = iso(today()), dispo = libre(m, t, t);
     return '<a class="mc" href="#machine/' + m.id + '"><div class="img">' + icone(m.icone) + '</div><div class="tx"><b>' + esc(m.nom) + '</b><span class="mu">' + esc(cat(m.cat).nom) + "</span><div>" +
-      '<span class="price">dès ' + chf0(m.tarif.jour) + '</span><span class="mu"> / jour HT </span>' +
+      '<span class="mu">' + esc(Object.keys(m.specs).slice(0, 2).map(function (k) { return m.specs[k]; }).join(" · ")) + " </span>" +
       (m.etat === "longue" ? '<span class="pill red">Indisponible</span>' : dispo ? '<span class="pill ok">Disponible</span>' : '<span class="pill or">Réservée aujourd\'hui</span>') + "</div></div></a>";
   }
 
   VUES.accueil = function () {
     var cats = DB.categories.map(function (c) {
-      var n = visibles().filter(function (m) { return m.cat === c.id; }).length;
-      return '<button class="ctile" data-cat="' + c.id + '">' + icone(c.id) + "<b>" + esc(c.nom) + "</b><span>" + n + " machine" + (n > 1 ? "s" : "") + '</span><em>Voir les machines</em></button>';
+      return '<a class="ctile" href="#demande/' + c.id + '">' + icone(c.id) + "<b>" + esc(c.nom) + "</b><span>" + esc(c.desc) + '</span><em>Demander une offre</em></a>';
     }).join("");
-    var t = iso(today());
     app.innerHTML =
-      '<section class="hero"><h1>Location de chariots élévateurs et de nacelles</h1><p>Choisissez une machine et vos dates : votre offre s\'affiche tout de suite, prix et livraison compris.</p>' +
-      '<form class="search" id="srch"><input id="q" placeholder="TX3-16, nacelle, gerbeur…" aria-label="Rechercher une machine"><button class="btn sm">Chercher</button></form></section>' +
-      '<h2 class="h2 rule">Nos machines disponibles à la location</h2><div class="grid">' + cats + "</div>" +
-      '<h2 class="h2">Disponibles cette semaine</h2>' +
-      visibles().filter(function (m) { return libre(m, t, addD(t, 6)); }).map(carteMachine).join("") +
-      '<div class="card"><b>Comment ça marche</b><ol class="mu" style="margin:6px 0 0;padding-left:20px"><li>Choisissez la machine, les dates et la livraison : le prix s\'affiche aussitôt.</li><li>Neuwerth vous envoie l\'offre avec ses conditions générales.</li><li>Vous signez en ligne. Constat signé au départ et au retour.</li></ol></div>' + pied();
-    app.querySelectorAll("[data-cat]").forEach(function (b) { b.onclick = function () { catFiltre = b.dataset.cat; recherche = ""; go("catalogue"); }; });
-    $("srch").onsubmit = function (e) { e.preventDefault(); recherche = $("q").value.trim(); catFiltre = ""; go("catalogue"); };
+      '<section class="hero"><h1>Location de chariots élévateurs et de nacelles</h1><p>Décrivez votre besoin et vos dates : Neuwerth choisit la bonne machine et vous envoie une offre par e-mail, à signer en ligne.</p>' +
+      '<a class="btn" href="#demande" style="position:relative;z-index:1">Demander une offre</a></section>' +
+      '<h2 class="h2 rule">De quoi avez-vous besoin ?</h2><div class="grid">' + cats + "</div>" +
+      '<div class="card" style="margin-top:14px"><b>Comment ça marche</b><ol class="mu" style="margin:6px 0 0;padding-left:20px"><li>Vous décrivez votre besoin, la durée, livraison ou enlèvement à Ardon.</li><li>Neuwerth vous envoie une offre par e-mail, avec la machine disponible et le transport.</li><li>Vous signez l\'offre en ligne. C\'est réservé.</li></ol></div>' +
+      '<a class="btn g" href="#catalogue">Voir toutes nos machines</a>' + pied();
     brancherPied();
   };
 
@@ -215,7 +216,7 @@
       var t = today(), off = (t.getDay() + 6) % 7, out = ["lu", "ma", "me", "je", "ve", "sa", "di"].map(function (j) { return '<div class="h">' + j + "</div>"; });
       for (var i = 0; i < off; i++) out.push('<div class="d p"></div>');
       for (var k = 0; k < 63; k++) {
-        var j = addD(iso(t), k), x = m.etat === "longue" || occupe(m.id, j), dt = new Date(j + "T00:00:00"), cl = x ? " x" : "";
+        var j = addD(iso(t), k), x = m && (m.etat === "longue" || occupe(m.id, j)), dt = new Date(j + "T00:00:00"), cl = x ? " x" : "";
         if (sel.a && j >= sel.a && j <= sel.b) cl += j === sel.a || j === sel.b ? " sel" : " in";
         out.push('<button type="button" class="d' + cl + '" data-j="' + j + '"' + (x ? " disabled" : "") + ">" + (dt.getDate() === 1 || k === 0 ? '<small>' + MS[dt.getMonth()] + "</small>" : "") + dt.getDate() + "</button>");
       }
@@ -225,7 +226,7 @@
         b.onclick = function () {
           var j = b.dataset.j;
           if (!attente || j < sel.a) { sel.a = sel.b = j; attente = true; }
-          else if (!libre(m, sel.a, j)) { toast("La machine est déjà réservée entre ces dates"); return; }
+          else if (m && !libre(m, sel.a, j)) { toast("La machine est déjà réservée entre ces dates"); return; }
           else { sel.b = j; attente = false; }
           dessine(); onChange(sel, attente);
         };
@@ -245,8 +246,8 @@
       '<p class="mu" style="margin:10px 0 0;text-align:center">Prix hors TVA' + (m.permis ? " · <b>" + esc(m.permis) + " requis</b>" : "") + "</p></div>" +
       '<div class="card"><b>Caractéristiques</b><dl class="spec" style="margin:8px 0 0">' + sp + "</dl></div>" +
       (m.equip && m.equip.length ? '<div class="card"><b>Équipements</b><div class="chips" style="margin-bottom:0">' + m.equip.map(function (e) { return '<span class="pill ok">' + esc(e) + "</span>"; }).join("") + "</div></div>" : "") +
-      (m.etat === "longue" ? '<p class="note">Cette machine est en location longue durée.</p><a class="btn" href="#reserver/' + m.id + '">Demander une machine équivalente</a>' :
-        '<div class="card"><b>Choisissez vos dates</b><p class="mu" style="margin:2px 0 8px">Vert : libre · rouge : déjà réservée</p><div id="pk"></div></div><a class="btn" id="go" hidden>Voir mon offre</a>');
+      (m.etat === "longue" ? '<p class="note">Cette machine est en location longue durée.</p><a class="btn" href="#demande/' + m.cat + '">Demander une machine équivalente</a>' :
+        '<div class="card"><b>Disponibilités</b><p class="mu" style="margin:2px 0 8px">Vert : libre · rouge : déjà réservée</p>' + calendrier(m, 35) + '</div><a class="btn" href="#demande/' + m.cat + "/" + m.id + '">Demander une offre pour cette machine</a>');
     if ($("pk")) brancherPickerMachine(m);
   };
 
@@ -298,13 +299,45 @@
     };
   };
 
+  /* Demande d'offre : le besoin, la durée, livraison ou enlèvement à Ardon */
+  VUES.demande = function (cid, mid) {
+    var me = DB.moi, b = { cat: cid || "", usage: "" }, sel = { a: null, b: null }, mode = "enlevement", m = mid ? machine(mid) : null;
+    app.innerHTML = '<h1 class="ph1">Demander une offre</h1><p class="lead">Décrivez votre besoin : nous choisissons la machine disponible qui convient.</p>' +
+      '<form id="fr"><div class="card"><b>1. Votre besoin</b>' + (m ? '<p class="note">Machine souhaitée : ' + esc(m.nom) + " (N° " + esc(m.id) + "). Si elle n'est pas libre, nous proposons une machine équivalente.</p>" : "") +
+      '<div class="chips">' + DB.categories.map(function (c) { return '<button type="button" class="chip' + (b.cat === c.id ? " on" : "") + '" data-cat="' + c.id + '">' + esc(c.nom) + "</button>"; }).join("") + '<button type="button" class="chip' + (b.cat ? "" : " on") + '" data-cat="">Je ne sais pas</button></div>' +
+      '<div class="row"><div><label class="l" for="ch">Charge à lever (kg)</label><input class="f" id="ch" type="number" inputmode="numeric" placeholder="ex. 1200"></div><div><label class="l" for="ht">Hauteur de levée (m)</label><input class="f" id="ht" type="number" inputmode="decimal" step="0.1" placeholder="ex. 4"></div></div>' +
+      '<label class="l">Utilisation</label><div class="chips" style="margin-top:0">' + ["Intérieur", "Extérieur", "Les deux"].map(function (u) { return '<button type="button" class="chip" data-us="' + u + '">' + u + "</button>"; }).join("") + "</div>" +
+      '<label class="l" for="tx">Précisions</label><textarea class="f" id="tx" placeholder="Ex. décharger des camions, sol en gravier, allées de 3 m…"></textarea></div>' +
+      '<div class="card"><b>2. Durée</b><div id="pk" style="margin-top:8px"></div></div>' +
+      '<div class="card"><b>3. Transport</b><div class="chips"><button type="button" class="chip on" data-mo="enlevement">Je viens la chercher à Ardon</button><button type="button" class="chip" data-mo="livraison">Livraison sur chantier</button></div>' +
+      '<div id="livW" hidden><label class="l" for="adr">Adresse du chantier</label><input class="f" id="adr" placeholder="Rue, n°, NPA, localité"><label class="l" for="zn">Région</label><select class="f" id="zn">' + DB.zones.map(function (z) { return '<option value="' + z.id + '">' + esc(z.nom) + "</option>"; }).join("") + "</select></div></div>" +
+      '<div class="card"><b>4. Vos coordonnées</b><label class="l" for="cl" style="margin-top:8px">Entreprise</label><input class="f" id="cl" value="' + esc(me.client) + '" required>' +
+      '<div class="row"><div><label class="l" for="ct">Contact</label><input class="f" id="ct" value="' + esc(me.contact) + '" required></div><div><label class="l" for="tl">Téléphone</label><input class="f" id="tl" type="tel" value="' + esc(me.tel) + '" required></div></div>' +
+      '<label class="l" for="em">E-mail (pour recevoir l\'offre)</label><input class="f" id="em" type="email" value="' + esc(me.email) + '" required></div>' +
+      '<button class="btn" id="go" disabled>Envoyer ma demande</button><p class="mu" style="text-align:center" id="gm">Choisissez vos dates pour envoyer la demande.</p></form>';
+    function chips(attr, fn) { app.querySelectorAll("[" + attr + "]").forEach(function (x) { x.onclick = function () { app.querySelectorAll("[" + attr + "]").forEach(function (y) { y.classList.toggle("on", y === x); }); fn(x.getAttribute(attr)); }; }); }
+    chips("data-cat", function (v) { b.cat = v; });
+    chips("data-us", function (v) { b.usage = v; });
+    chips("data-mo", function (v) { mode = v; $("livW").hidden = mode !== "livraison"; $("adr").required = mode === "livraison"; });
+    picker($("pk"), null, sel, function (s, att) { var ok = !att && s.a; $("go").disabled = !ok; $("gm").textContent = ok ? "Nous vous répondons par e-mail, en général dans la journée." : "Choisissez vos dates pour envoyer la demande."; });
+    $("fr").onsubmit = function (e) {
+      e.preventDefault();
+      if (!sel.a) return toast("Choisissez vos dates");
+      var v = function (i) { return $(i).value.trim(); };
+      b.charge = +v("ch") || 0; b.hauteur = +v("ht") || 0; b.texte = v("tx");
+      var r = { id: uid(), machine: null, souhait: m ? m.id : "", besoin: b, debut: sel.a, fin: sel.b, client: v("cl"), contact: v("ct"), tel: v("tl"), email: v("em"), mode: mode, zone: mode === "livraison" ? $("zn").value : "", adresse: mode === "livraison" ? v("adr") : "", statut: "demande", note: "", cree: iso(today()), moi: true };
+      DB.reservations.push(r); DB.moi = { client: r.client, contact: r.contact, tel: r.tel, email: r.email }; save();
+      toast("Demande envoyée : vous recevrez l'offre par e-mail"); go("mes");
+    };
+  };
+
   VUES.mes = function () {
     var me = DB.moi.client, list = DB.reservations.filter(function (r) { return r.moi || r.client === me; }).sort(function (a, b) { return a.debut < b.debut ? 1 : -1; });
-    app.innerHTML = '<h1 class="ph1">Mes locations</h1><p class="lead">' + esc(me) + "</p>" +
+    app.innerHTML = '<h1 class="ph1">Mes offres</h1><p class="lead">' + esc(me) + "</p>" +
       (list.length ? list.map(function (r) {
-        var m = machine(r.machine), c = calcul(m, r.debut, r.fin, r.mode, r.zone, r.remise);
-        return '<div class="card"><div style="display:flex;gap:8px;align-items:center"><b style="flex:1">' + esc(m.nom) + "</b>" + pill(r.statut) + '</div><div class="mu">' + periode(r) + " · " + (r.mode === "livraison" ? "livraison" : "enlèvement au dépôt") + " · " + chf(c.ttc) + " TTC</div>" + (RANG[r.statut] >= RANG.signee && r.statut !== "terminee" ? suivi(r) : "") +
-          (r.statut === "demande" ? '<p class="mu" style="margin:6px 0 0">Neuwerth prépare votre offre.</p><button class="btn g sm" style="margin-top:8px" data-an="' + r.id + '">Annuler la demande</button>' : "") +
+        var m = mr(r), c = calcul(m, r.debut, r.fin, r.mode, r.zone, r.remise);
+        return '<div class="card"><div style="display:flex;gap:8px;align-items:center"><b style="flex:1">' + (r.machine ? esc(m.nom) : "Demande d'offre · " + esc(cat(r.besoin.cat).nom)) + "</b>" + pill(r.statut) + '</div><div class="mu">' + periode(r) + " · " + (r.mode === "livraison" ? "livraison" : "enlèvement au dépôt") + (r.statut === "demande" ? "" : " · " + chf(c.ttc) + " TTC") + "</div>" + (RANG[r.statut] >= RANG.signee && r.statut !== "terminee" ? suivi(r) : "") +
+          (r.statut === "demande" ? '<p class="mu" style="margin:6px 0 0">Neuwerth prépare votre offre et vous l\'envoie par e-mail.</p><button class="btn g sm" style="margin-top:8px" data-an="' + r.id + '">Annuler la demande</button>' : "") +
           (r.statut === "offre" ? '<a class="btn" style="margin-top:8px" href="#offre/' + r.id + '">Lire et signer l\'offre</a>' : "") +
           (r.statut === "en_cours" ? '<button class="btn" style="margin-top:8px" data-fin="' + r.id + '">Confirmer la fin de location</button><p class="mu" style="margin:6px 0 0">Neuwerth organise ensuite la reprise de la machine.</p>' : "") +
           (RANG[r.statut] >= RANG.signee ? '<div class="row" style="margin-top:8px"><a class="btn g sm" href="#offre/' + r.id + '">Offre signée</a>' + (r.factureLe ? '<a class="btn g sm" href="#facture/' + r.id + '">Facture</a>' : "") + "</div>" : "") +
@@ -334,7 +367,8 @@
   VUES.offre = function (id) {
     var r = resa(id); if (!r) return go(MODE === "pro" ? "demandes" : "mes");
     var signer = MODE === "client" && r.statut === "offre";
-    app.innerHTML = '<div class="hd"><a class="back" href="#' + (MODE === "pro" ? "resa/" + r.id : "mes") + '">← Retour</a><button class="btn g sm" style="margin-left:auto" id="pr">Imprimer / PDF</button></div>' + docOffre(r) +
+    if (!r.machine) return go(MODE === "pro" ? "envoyer/" + r.id : "mes");
+    app.innerHTML = '<div class="hd"><a class="back" href="#' + (MODE === "pro" ? "resa/" + r.id : "mes") + '">← Retour</a><button class="btn g sm" style="margin-left:auto" id="pr">Imprimer / PDF</button></div>' + (signer ? '<p class="note">📧 Offre reçue par e-mail le ' + fdl(r.offreLe || iso(today())) + ". Lisez-la puis signez en bas de page.</p>" : "") + docOffre(r) +
       (signer ? '<div class="card"><b>Signer l\'offre</b><label class="l" for="sn" style="margin-top:8px">Nom et prénom</label><input class="f" id="sn" value="' + esc(r.contact) + '">' +
         '<label style="display:flex;gap:8px;align-items:flex-start;font-size:14px;margin-bottom:8px"><input type="checkbox" id="cgok" style="margin-top:3px"> J\'ai lu et j\'accepte l\'offre et les conditions générales de location.</label>' +
         '<canvas class="sig" id="sg"></canvas><button type="button" class="btn g sm" id="sgc" style="margin:6px 0 10px">Effacer</button><button class="btn" id="sig">Signer et confirmer la location</button></div>' : "") +
@@ -354,16 +388,16 @@
 
   /* ================= CÔTÉ NEUWERTH ================= */
   function ligneResa(r, actions) {
-    var m = machine(r.machine), c = calcul(m, r.debut, r.fin, r.mode, r.zone, r.remise);
+    var m = mr(r), c = calcul(m, r.debut, r.fin, r.mode, r.zone, r.remise);
     return '<div class="card"><div style="display:flex;gap:8px;align-items:center"><b style="flex:1">' + esc(r.client) + "</b>" + pill(r.statut) + "</div>" +
-      '<div class="mu">' + esc(m.nom) + " · N° " + esc(m.id) + "</div><div>" + periode(r) + ' · <span class="mu">' + c.jours + " j · " + chf0(c.ht) + " HT</span></div>" +
+      '<div class="mu">' + (r.machine ? esc(m.nom) + " · N° " + esc(m.id) : "Besoin : " + esc(besoinTx(r.besoin))) + "</div><div>" + periode(r) + ' · <span class="mu">' + c.jours + " j" + (r.machine ? " · " + chf0(c.ht) + " HT" : "") + "</span></div>" + (r.besoin && r.besoin.texte ? '<div class="mu">« ' + esc(r.besoin.texte) + " »</div>" : "") +
       '<div class="mu">' + (r.mode === "livraison" ? "🚚 Livraison : " + esc(r.adresse) : "Enlèvement à Ardon") + "</div>" +
       '<div class="mu">' + esc(r.contact) + ' · <a href="tel:' + esc(r.tel.replace(/\s/g, "")) + '" style="color:var(--ac);font-weight:700">' + esc(r.tel) + "</a></div>" +
       (r.note ? '<p class="note">' + esc(r.note) + "</p>" : "") + (actions || "") + "</div>";
   }
   /* Prochaine action selon l'étape du parcours */
   function btnSuite(r) {
-    var m = machine(r.machine), b = function (h, t, cl) { return '<a class="btn ' + (cl || "dk") + '" style="margin-top:8px" href="#' + h + '">' + t + "</a>"; };
+    var m = mr(r), b = function (h, t, cl) { return '<a class="btn ' + (cl || "dk") + '" style="margin-top:8px" href="#' + h + '">' + t + "</a>"; };
     switch (r.statut) {
       case "demande": return '<div class="row" style="margin-top:8px"><a class="btn ok" href="#envoyer/' + r.id + '">Préparer l\'offre</a><button class="btn g" data-st="refusee" data-r="' + r.id + '">Refuser</button></div>';
       case "offre": return b("offre/" + r.id, "Voir l'offre envoyée", "g");
@@ -389,10 +423,10 @@
   var ATTENTE = { offre: 1, livraison: 1, en_cours: 1, reprise: 1 };
   function afaire() { return DB.reservations.filter(function (r) { return PHASE[r.statut] && !ATTENTE[r.statut]; }).length; }
   function rowResa(r) {
-    var m = machine(r.machine), C = { demande: ["envoyer/", "Faire l'offre"], signee: ["ot/", "Ordre de travail"], ot: ["atelier/", "Préparer"], prete: ["transport/", "Transport"], livraison: ["reception/", "Réception"], fin: ["transport/", "Reprise"], check: ["atelier/", "Check"], facture: ["facture/", "Facturer"] }[r.statut];
+    var m = mr(r), C = { demande: ["envoyer/", "Faire l'offre"], signee: ["ot/", "Ordre de travail"], ot: ["atelier/", "Préparer"], prete: ["transport/", "Transport"], livraison: ["reception/", "Réception"], fin: ["transport/", "Reprise"], check: ["atelier/", "Check"], facture: ["facture/", "Facturer"] }[r.statut];
     var act = r.statut === "reprise" ? '<button class="btn dk sm" data-st="check" data-r="' + r.id + '">Revenue</button>' : C ? '<a class="btn dk sm" href="#' + C[0] + r.id + '">' + C[1] + "</a>" : "";
     if (r.statut === "ot" && m.etat === "check") act = "";
-    return '<div class="rw"><a class="rw-tx" href="#resa/' + r.id + '"><b>' + esc(r.client) + "</b>" + pill(r.statut) + '<span class="mu">' + esc(m.modele) + " · N° " + esc(m.id) + " · " + periode(r) + "</span></a>" + (act && !ATTENTE[r.statut] ? '<div class="rw-act">' + act + "</div>" : "") + "</div>";
+    return '<div class="rw"><a class="rw-tx" href="#resa/' + r.id + '"><b>' + esc(r.client) + "</b>" + pill(r.statut) + '<span class="mu">' + (r.machine ? esc(m.modele) + " · N° " + esc(m.id) : esc(besoinTx(r.besoin))) + " · " + periode(r) + "</span></a>" + (act && !ATTENTE[r.statut] ? '<div class="rw-act">' + act + "</div>" : "") + "</div>";
   }
   function brancherStatuts(apres) {
     app.querySelectorAll("[data-st]").forEach(function (b) {
@@ -433,7 +467,7 @@
     function bloc(t, st, vide) {
       var l = R.filter(function (r) { return r.statut === st; }).sort(function (a, b) { return a.debut < b.debut ? -1 : 1; });
       return '<h2 class="h2">' + t + "</h2>" + (l.length ? l.map(function (r) {
-        var conflit = st === "demande" && !libre(machine(r.machine), r.debut, r.fin, r.id);
+        var conflit = st === "demande" && r.machine && !libre(machine(r.machine), r.debut, r.fin, r.id);
         return ligneResa(r, (conflit ? '<p class="note">⚠️ Conflit : la machine est déjà prise sur ces dates. Proposez une machine équivalente.</p>' : "") + btnSuite(r));
       }).join("") : '<p class="mu">' + vide + "</p>");
     }
@@ -442,29 +476,86 @@
     brancherStatuts();
   };
 
+  /* Neuwerth fait l'offre : choix de la machine disponible, avec ou sans transport */
   VUES.envoyer = function (id) {
-    var r = resa(id); if (!r) return go("demandes");
-    var m = machine(r.machine), pj = r.pj || null;
-    app.innerHTML = '<div class="hd"><a class="back" href="#tableau">← À faire</a></div><h1 class="ph1">Préparer l\'offre</h1><p class="lead">' + esc(r.client) + " · " + esc(m.nom) + "</p>" +
-      '<div class="card"><div class="row"><div><label class="l" for="d1">Du</label><input class="f" type="date" id="d1" value="' + r.debut + '"></div><div><label class="l" for="d2">Au</label><input class="f" type="date" id="d2" value="' + r.fin + '"></div></div>' +
-      '<label class="l" for="rm">Remise sur la location (%)</label><input class="f" id="rm" type="number" min="0" max="50" value="' + (r.remise || 0) + '">' +
-      '<div id="pv"></div></div>' +
+    var r = resa(id); if (!r) return go("tableau");
+    var pj = r.pj || null, mid = r.machine || "", mode = r.mode, zid = r.zone || DB.zones[0].id;
+    app.innerHTML = '<div class="hd"><a class="back" href="#tableau">← À faire</a></div><h1 class="ph1">Faire l\'offre</h1>' +
+      '<div class="card"><b>' + esc(r.client) + "</b> · " + esc(r.contact) + '<div class="mu">' + esc(r.email) + " · " + esc(r.tel) + "</div>" +
+      (r.besoin ? '<p style="margin:8px 0 0">Besoin : <b>' + esc(besoinTx(r.besoin) || "à préciser") + "</b></p>" + (r.besoin.texte ? '<p class="mu" style="margin:2px 0 0">« ' + esc(r.besoin.texte) + " »</p>" : "") : "") +
+      (r.souhait ? '<p class="mu" style="margin:4px 0 0">Machine souhaitée : N° ' + esc(r.souhait) + "</p>" : "") +
+      '<p style="margin:4px 0 0">' + periode(r) + " · " + nbJours(r.debut, r.fin) + " j · " + (r.mode === "livraison" ? "souhaite la livraison" + (r.adresse ? " : " + esc(r.adresse) : "") : "vient la chercher à Ardon") + "</p></div>" +
+      '<h2 class="h2">Machine proposée</h2><div id="ml"></div>' +
+      '<h2 class="h2">Transport</h2><div class="card"><div class="chips" style="margin-top:0"><button type="button" class="chip" data-mo="livraison">Avec transport</button><button type="button" class="chip" data-mo="enlevement">Sans transport (enlèvement à Ardon)</button></div>' +
+      '<div id="znW"><select class="f" id="zn">' + DB.zones.map(function (z) { return '<option value="' + z.id + '"' + (z.id === zid ? " selected" : "") + ">" + esc(z.nom) + " · " + chf0(z.prix) + " le trajet</option>"; }).join("") + '</select><input class="f" id="adr" value="' + esc(r.adresse) + '" placeholder="Adresse du chantier"></div></div>' +
+      '<h2 class="h2">Prix</h2><div class="card"><div class="row"><div><label class="l" for="d1">Du</label><input class="f" type="date" id="d1" value="' + r.debut + '"></div><div><label class="l" for="d2">Au</label><input class="f" type="date" id="d2" value="' + r.fin + '"></div></div>' +
+      '<label class="l" for="rm">Remise sur la location (%)</label><input class="f" id="rm" type="number" min="0" max="50" value="' + (r.remise || 0) + '"><div id="pv"></div></div>' +
       '<div class="card"><label class="l" for="ms">Message au client</label><textarea class="f" id="ms" placeholder="Merci pour votre demande. Livraison prévue le matin entre 7 h et 9 h.">' + esc(r.message || "") + "</textarea>" +
-      '<label class="btn g" style="cursor:pointer">📎 Joindre un document (offre détaillée, fiche technique…)<input type="file" id="pjf" accept=".pdf,image/*" hidden></label><p class="mu" id="pjn" style="margin:6px 0 0">' + (pj ? esc(pj.nom) : "Aucun document joint.") + "</p>" +
-      '<p class="mu" style="margin:8px 0 0">Les conditions générales (Réglages) sont jointes automatiquement' + (DB.reglages.cgFichier ? ", avec le fichier " + esc(DB.reglages.cgFichier.nom) : "") + ".</p></div>" +
-      '<button class="btn" id="env">Envoyer l\'offre au client</button>';
-    function maj() { $("pv").innerHTML = lignesPrix(calcul(m, $("d1").value, $("d2").value, r.mode, r.zone, +$("rm").value || 0), m); }
-    $("d1").onchange = maj; $("d2").onchange = maj; $("rm").oninput = maj; maj();
+      '<label class="btn g" style="cursor:pointer">📎 Joindre un document<input type="file" id="pjf" accept=".pdf,image/*" hidden></label><p class="mu" id="pjn" style="margin:6px 0 0">' + (pj ? esc(pj.nom) : "Aucun document joint.") + "</p>" +
+      '<p class="mu" style="margin:8px 0 0">Les conditions générales sont jointes automatiquement.</p></div>' +
+      '<button class="btn" id="env">Envoyer l\'offre par e-mail</button>';
+    function liste() {
+      var a = $("d1").value, b = $("d2").value < a ? a : $("d2").value;
+      var l = DB.machines.filter(function (m) { return m.etat !== "longue"; }).map(function (m) { return { m: m, libre: liberee(m, a, b, r.id), ok: convient(m, r.besoin) }; })
+        .sort(function (x, y) { return (y.libre - x.libre) || (y.ok - x.ok) || (x.m.id === r.souhait ? -1 : 0); });
+      if (!mid) { var f = l.filter(function (x) { return x.libre && x.ok; })[0]; if (f) mid = f.m.id; }
+      $("ml").innerHTML = l.map(function (x) {
+        var m = x.m;
+        return '<button type="button" class="pick-m' + (mid === m.id ? " on" : "") + '" data-m="' + m.id + '"' + (x.libre ? "" : " disabled") + '><div class="img fl">' + icone(m.icone) + '</div><div style="flex:1;min-width:0;text-align:left"><b>' + esc(m.nom) + '</b><div class="mu">N° ' + esc(m.id) + " · " + m.cap + " kg · " + (m.lev / 1000).toLocaleString("fr-CH") + " m · " + m.heures + " h</div>" +
+          (x.libre ? (x.ok ? '<span class="pill ok">Convient</span>' : '<span class="pill">Autre type</span>') + (m.etat === "check" ? ' <span class="pill bl">En check</span>' : "") + (m.id === r.souhait ? ' <span class="pill or">Souhaitée</span>' : "") : '<span class="pill red">Prise sur ces dates</span>') + "</div></button>";
+      }).join("");
+      $("ml").querySelectorAll("[data-m]").forEach(function (bt) { bt.onclick = function () { mid = bt.dataset.m; liste(); }; });
+      prixMaj();
+    }
+    function prixMaj() {
+      app.querySelectorAll("[data-mo]").forEach(function (x) { x.classList.toggle("on", x.dataset.mo === mode); });
+      $("znW").hidden = mode !== "livraison";
+      var m = machine(mid);
+      $("pv").innerHTML = m ? lignesPrix(calcul(m, $("d1").value, $("d2").value, mode, $("zn").value, +$("rm").value || 0), m) : '<p class="mu">Choisissez une machine.</p>';
+    }
+    app.querySelectorAll("[data-mo]").forEach(function (x) { x.onclick = function () { mode = x.dataset.mo; prixMaj(); }; });
+    $("d1").onchange = liste; $("d2").onchange = liste; $("rm").oninput = prixMaj; $("zn").onchange = prixMaj;
+    liste();
     $("pjf").onchange = function (e) {
       var f = e.target.files[0]; if (!f) return;
       if (f.size > 1.5e6) return toast("Fichier trop lourd pour la démo (1,5 Mo max)");
       var fr = new FileReader(); fr.onload = function () { pj = { nom: f.name, data: fr.result }; $("pjn").textContent = f.name; }; fr.readAsDataURL(f);
     };
     $("env").onclick = function () {
+      if (!mid) return toast("Choisissez une machine");
       if ($("d2").value < $("d1").value) return toast("Dates incohérentes");
-      r.debut = $("d1").value; r.fin = $("d2").value; r.remise = Math.max(0, Math.min(50, +$("rm").value || 0)); r.message = $("ms").value.trim(); r.pj = pj;
-      r.statut = "offre"; r.offreLe = iso(today()); save(); toast("Offre envoyée au client par e-mail"); go("offre/" + r.id);
+      if (mode === "livraison" && !$("adr").value.trim()) return toast("Indiquez l'adresse de livraison");
+      r.machine = mid; r.debut = $("d1").value; r.fin = $("d2").value; r.mode = mode; r.zone = mode === "livraison" ? $("zn").value : ""; r.adresse = mode === "livraison" ? $("adr").value.trim() : "";
+      r.remise = Math.max(0, Math.min(50, +$("rm").value || 0)); r.message = $("ms").value.trim(); r.pj = pj;
+      r.statut = "offre"; r.offreLe = iso(today()); save(); go("mail/offre/" + r.id);
     };
+  };
+
+  /* E-mail : aperçu de ce qui part, et bouton pour l'ouvrir dans la messagerie */
+  function lienApp(h) { return location.href.split("#")[0] + "#" + h; }
+  VUES.mail = function (type, id) {
+    var r = resa(id); if (!r) return go("tableau");
+    var m = mr(r), to, sujet, corps, g = DB.reglages;
+    if (type === "ot") {
+      var o = r.ot || {};
+      to = g.mailAtelier; sujet = "Ordre de travail " + o.no + " · " + m.nom + " N° " + m.id;
+      corps = "Bonjour,\n\nMerci de préparer la machine suivante pour une location.\n\nMachine : " + m.nom + " (N° " + m.id + ")\nPrête le : " + fd(o.date) + " à " + o.heure + "\nLocation : " + periode(r) + "\nClient : " + r.client + "\nContact sur place : " + o.contact + ", " + o.tel + "\n" +
+        (o.livraison ? "Adresse de livraison : " + o.adresse + (o.acces ? "\nAccès : " + o.acces : "") : "Enlèvement par le client au dépôt d'Ardon") + "\n\nÀ préparer :\n" + o.taches.map(function (t) { return "- " + t; }).join("\n") + (o.autre ? "\n- " + o.autre : "") +
+        "\n\nOrdre de travail complet : " + lienApp("ot/" + r.id) + "\n\nMerci,\nNeuwerth Location";
+    } else {
+      to = r.email; sujet = "Votre offre de location Neuwerth · " + m.nom;
+      corps = "Bonjour " + r.contact + ",\n\nMerci pour votre demande. Voici notre offre pour la location de : " + m.nom + ", du " + fd(r.debut) + " au " + fd(r.fin) + ".\n\nTotal : " + chf(calcul(m, r.debut, r.fin, r.mode, r.zone, r.remise).ttc) + " TTC.\n" + (r.message ? "\n" + r.message + "\n" : "") +
+        "\nLire et signer l'offre en ligne : " + lienApp("offre/" + r.id) + "\n\nAvec nos meilleures salutations,\nNeuwerth Logistics SA · 027 305 33 33";
+    }
+    app.innerHTML = '<div class="hd"><a class="back" href="#resa/' + r.id + '">← Location</a></div><h1 class="ph1">' + (type === "ot" ? "Envoyé à l'atelier" : "Offre envoyée") + "</h1>" +
+      '<p class="lead">' + (type === "ot" ? "L'ordre de travail part par e-mail à l'atelier." : "Le client reçoit l'offre par e-mail, avec un lien pour la signer en ligne.") + "</p>" +
+      '<div class="mail"><div class="mh"><span class="mu">À</span> ' + (to ? esc(to) : '<input class="f" id="to" type="email" placeholder="e-mail de l\'atelier" style="margin:0">') + '</div><div class="mh"><span class="mu">Objet</span> <b>' + esc(sujet) + '</b></div><div class="mb">' + esc(corps).replace(/\n/g, "<br>") + "</div></div>" +
+      '<a class="btn" id="mt">Ouvrir dans ma messagerie</a><p class="mu" style="text-align:center">Dans la démo, l\'e-mail n\'est pas envoyé automatiquement : ce bouton le prépare dans votre messagerie.</p>' +
+      '<a class="btn g" href="#tableau">Retour à la liste</a>';
+    function lien() { var dest = to || ($("to") && $("to").value.trim()) || ""; $("mt").href = "mailto:" + encodeURIComponent(dest) + "?subject=" + encodeURIComponent(sujet) + "&body=" + encodeURIComponent(corps); }
+    if ($("to")) $("to").oninput = function () { g.mailAtelier = $("to").value.trim(); save(); lien(); };
+    lien();
+    toast(type === "ot" ? "Ordre de travail envoyé à l'atelier" : "Offre envoyée au client");
   };
 
   var plDebut = null;
@@ -686,7 +777,7 @@
       '<label class="l" for="fo" style="margin-top:10px">Longueur des fourches (mm)</label><input class="f" id="fo" type="number" placeholder="ex. 1200">' +
       '<label class="l" for="au">Autre à préparer</label><textarea class="f" id="au" placeholder="Positionneur de fourches, rallonges, gyrophare…"></textarea>' +
       (r.note ? '<p class="note">Remarque du client : ' + esc(r.note) + "</p>" : "") + "</div>" +
-      '<button class="btn" id="ok">Créer et envoyer à l\'atelier</button>';
+      '<button class="btn" id="ok">Créer et envoyer à l\'atelier par e-mail</button>';
     app.querySelectorAll("[data-lv]").forEach(function (b) { b.onclick = function () { liv = b.dataset.lv === "1"; app.querySelectorAll("[data-lv]").forEach(function (x) { x.classList.toggle("on", x === b); }); $("adW").hidden = !liv; }; });
     $("ok").onclick = function () {
       if (liv && !$("ad").value.trim()) return toast("Indiquez l'adresse de livraison");
@@ -694,7 +785,7 @@
       if ($("fo").value) t.push("Fourches " + $("fo").value + " mm");
       r.ot = { no: "OT-" + (2400 + DB.reservations.indexOf(r)), cree: iso(today()), livraison: liv, adresse: liv ? $("ad").value.trim() : "", acces: liv ? $("ac").value.trim() : "", contact: $("ct").value.trim(), tel: $("tl").value.trim(), date: $("dt").value, heure: $("hr").value, taches: t, autre: $("au").value.trim() };
       if (liv) { r.mode = "livraison"; r.adresse = r.ot.adresse; }
-      r.statut = "ot"; save(); toast("Ordre de travail " + r.ot.no + " envoyé à l'atelier"); go("ot/" + r.id);
+      r.statut = "ot"; save(); go("mail/ot/" + r.id);
     };
   };
 
@@ -736,6 +827,7 @@
     app.innerHTML = '<h1 class="ph1">Réglages</h1><p class="lead">Conditions générales et livraison, jointes à chaque offre.</p>' +
       '<div class="card"><b>Conditions générales de location</b><p class="mu" style="margin:2px 0 8px">Texte d\'exemple : remplacez-le par vos CG.</p><textarea class="f" id="cg" style="min-height:220px">' + esc(g.cg) + "</textarea>" +
       '<label class="btn g" style="cursor:pointer">📎 Joindre les CG en PDF<input type="file" id="cgf" accept=".pdf" hidden></label><p class="mu" id="cgn" style="margin:6px 0 0">' + (g.cgFichier ? esc(g.cgFichier.nom) + ' · <a href="#" id="cgx" style="color:var(--ac)">retirer</a>' : "Aucun fichier.") + "</p></div>" +
+      '<div class="card"><b>E-mail de l\'atelier</b><p class="mu" style="margin:2px 0 8px">Les ordres de travail partent à cette adresse.</p><input class="f" id="ma" type="email" value="' + esc(g.mailAtelier || "") + '" placeholder="atelier@…"></div>' +
       '<div class="card"><b>Validité des offres</b><div class="row" style="margin-top:8px"><input class="f" id="vd" type="number" min="1" value="' + g.validite + '"><span class="mu" style="align-self:center">jours</span></div></div>' +
       '<div class="card"><b>Livraison par zone</b><p class="mu" style="margin:2px 0 8px">Prix d\'un trajet, hors TVA. Aller et retour = 2 trajets.</p>' + DB.zones.map(function (z) { return '<div class="row"><input class="f" data-zn="' + z.id + '" value="' + esc(z.nom) + '" style="flex:3"><input class="f" type="number" data-zp="' + z.id + '" value="' + z.prix + '"></div>'; }).join("") + "</div>" +
       '<button class="btn" id="sv">Enregistrer</button><a class="btn g" style="margin-top:10px" href="#stats">Statistiques et export Excel</a>' + pied();
@@ -746,7 +838,7 @@
     };
     if ($("cgx")) $("cgx").onclick = function (e) { e.preventDefault(); g.cgFichier = null; save(); VUES.reglages(); };
     $("sv").onclick = function () {
-      g.cg = $("cg").value; g.validite = Math.max(1, +$("vd").value || 10);
+      g.mailAtelier = $("ma").value.trim(); g.cg = $("cg").value; g.validite = Math.max(1, +$("vd").value || 10);
       DB.zones.forEach(function (z) { z.nom = app.querySelector('[data-zn="' + z.id + '"]').value; z.prix = Math.max(0, +app.querySelector('[data-zp="' + z.id + '"]').value || 0); });
       save(); toast("Réglages enregistrés");
     };
@@ -780,7 +872,7 @@
       '<button class="btn g" id="csv">Exporter les réservations (Excel / CSV)</button>';
     $("csv").onclick = function () {
       var rows = [["N° machine", "Machine", "Client", "Contact", "Téléphone", "Du", "Au", "Jours", "Transport", "Statut", "Montant HT"]].concat(DB.reservations.map(function (r) {
-        var m = machine(r.machine), c = calcul(m, r.debut, r.fin, r.mode, r.zone, r.remise); return [m.id, m.nom, r.client, r.contact, r.tel, r.debut, r.fin, c.jours, r.mode, (STATUTS[r.statut] || [r.statut])[0], c.ht.toFixed(2)];
+        var m = mr(r), c = calcul(m, r.debut, r.fin, r.mode, r.zone, r.remise); return [m.id, m.nom, r.client, r.contact, r.tel, r.debut, r.fin, c.jours, r.mode, (STATUTS[r.statut] || [r.statut])[0], c.ht.toFixed(2)];
       }));
       var csv = "﻿" + rows.map(function (l) { return l.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(";"); }).join("\r\n");
       var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })); a.download = "neuwerth-reservations.csv"; a.click();
