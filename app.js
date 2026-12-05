@@ -22,8 +22,19 @@
   function cat(id) { return DB.categories.filter(function (c) { return c.id === id; })[0] || { nom: "" }; }
   /* Une demande peut arriver sans machine : Neuwerth la choisit en faisant l'offre */
   function mr(r) { var m = machine(r.machine); if (m) return m; var c = cat(r.besoin && r.besoin.cat); return { id: "—", nom: "À choisir · " + (c.nom || "machine"), modele: c.nom || "À choisir", cat: r.besoin && r.besoin.cat, tarif: { jour: 0, semaine: 0, mois: 0 }, specs: {}, heures: 0, etat: "pret" }; }
-  function besoinTx(b) { if (!b) return ""; return [cat(b.cat).nom, b.charge ? "charge " + b.charge + " kg" : "", b.hauteur ? "levée " + b.hauteur + " m" : "", b.usage ? b.usage.toLowerCase() : ""].filter(Boolean).join(" · "); }
+  function besoinTx(b) { if (!b) return ""; var t = TACHES.filter(function (x) { return x[0] === b.tache; })[0]; return [t ? t[1] : cat(b.cat).nom, b.charge ? "charge " + b.charge + " kg" : "", b.hauteur ? "levée " + b.hauteur + " m" : "", b.usage ? b.usage.toLowerCase() : "", b.sol === "Irrégulier" ? "sol irrégulier" : ""].filter(Boolean).join(" · "); }
   function convient(m, b) { return !b || ((!b.cat || m.cat === b.cat) && (!b.charge || m.cap >= b.charge) && (!b.hauteur || m.lev >= b.hauteur * 1000)); }
+  /* Configurateur : note de 0 à 100 % entre le besoin du client et chaque machine du stock */
+  var TACHES = [["pal", "Déplacer des palettes", ["chel", "gerb"]], ["stock", "Stocker en hauteur", ["retr", "chel"]], ["etroit", "Allées étroites", ["retr", "gerb"]], ["pers", "Travailler en hauteur (personnes)", ["nac"]]];
+  var TACHE_CAT = { chel: "pal", gerb: "pal", retr: "stock", nac: "pers" };
+  function score(m, b) {
+    var s = 0, why = [], t = TACHES.filter(function (x) { return x[0] === b.tache; })[0];
+    if (t) { var i = t[2].indexOf(m.cat); s += i === 0 ? 35 : i > 0 ? 25 : 0; if (i < 0) why.push("pas le bon type"); } else s += b.cat ? (m.cat === b.cat ? 35 : 0) : 20;
+    if (b.charge) { if (m.cap >= b.charge) s += 25 - Math.min(10, (m.cap - b.charge) / m.cap * 20); else why.push("charge max " + m.cap + " kg"); } else s += 20;
+    if (b.hauteur) { var mm = b.hauteur * 1000; if (m.lev >= mm) s += 25 - Math.min(10, (m.lev - mm) / m.lev * 20); else why.push("levée max " + (m.lev / 1000).toLocaleString("fr-CH") + " m"); } else s += 20;
+    if (b.usage === "Extérieur" || b.sol === "Irrégulier") { s += 3; why.push("plutôt pour l'intérieur, sol lisse"); } else s += b.usage === "Les deux" ? 9 : 15;
+    return { pct: Math.max(0, Math.min(100, Math.round(s))), why: why };
+  }
   function liberee(m, a, b, sauf) { if (m.etat === "longue") return false; for (var j = a; j <= b; j = addD(j, 1)) if (occupe(m.id, j, sauf)) return false; return true; }
   function zone(id) { return DB.zones.filter(function (z) { return z.id === id; })[0]; }
   function uid() { return "r" + Date.now().toString(36); }
@@ -304,13 +315,15 @@
 
   /* Demande d'offre : le besoin, la durée, livraison ou enlèvement à Ardon */
   VUES.demande = function (cid, mid) {
-    var me = DB.moi, b = { cat: cid || "", usage: "" }, sel = { a: null, b: null }, mode = "enlevement", m = mid ? machine(mid) : null;
+    var me = DB.moi, b = { cat: cid || "", tache: TACHE_CAT[cid] || "", usage: "", sol: "" }, sel = { a: null, b: null }, mode = "enlevement", m = mid ? machine(mid) : null, souhait = mid || "";
     app.innerHTML = '<h1 class="ph1">Demander une offre</h1><p class="lead">Décrivez votre besoin : nous choisissons la machine disponible qui convient.</p>' +
       '<form id="fr"><div class="card"><b>1. Votre besoin</b>' + (m ? '<p class="note">Machine souhaitée : ' + esc(m.nom) + " (N° " + esc(m.id) + "). Si elle n'est pas libre, nous proposons une machine équivalente.</p>" : "") +
-      '<div class="chips">' + DB.categories.map(function (c) { return '<button type="button" class="chip' + (b.cat === c.id ? " on" : "") + '" data-cat="' + c.id + '">' + esc(c.nom) + "</button>"; }).join("") + '<button type="button" class="chip' + (b.cat ? "" : " on") + '" data-cat="">Je ne sais pas</button></div>' +
+      '<label class="l" style="margin-top:8px">Que voulez-vous faire ?</label><div class="chips" style="margin-top:0">' + TACHES.map(function (x) { return '<button type="button" class="chip' + (b.tache === x[0] ? " on" : "") + '" data-tk="' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div>" +
       '<div class="row"><div><label class="l" for="ch">Charge à lever (kg)</label><input class="f" id="ch" type="number" inputmode="numeric" placeholder="ex. 1200"></div><div><label class="l" for="ht">Hauteur de levée (m)</label><input class="f" id="ht" type="number" inputmode="decimal" step="0.1" placeholder="ex. 4"></div></div>' +
-      '<label class="l">Utilisation</label><div class="chips" style="margin-top:0">' + ["Intérieur", "Extérieur", "Les deux"].map(function (u) { return '<button type="button" class="chip" data-us="' + u + '">' + u + "</button>"; }).join("") + "</div>" +
-      '<label class="l" for="tx">Précisions</label><textarea class="f" id="tx" placeholder="Ex. décharger des camions, sol en gravier, allées de 3 m…"></textarea></div>' +
+      '<div class="row"><div><label class="l">Où ?</label><div class="chips" style="margin-top:0">' + ["Intérieur", "Extérieur", "Les deux"].map(function (u) { return '<button type="button" class="chip" data-us="' + u + '">' + u + "</button>"; }).join("") + "</div></div></div>" +
+      '<label class="l">Sol</label><div class="chips" style="margin-top:0">' + ["Lisse (béton)", "Irrégulier"].map(function (u) { return '<button type="button" class="chip" data-sol="' + u.split(" ")[0] + '">' + u + "</button>"; }).join("") + "</div>" +
+      '<label class="l" for="tx">Précisions</label><textarea class="f" id="tx" placeholder="Ex. décharger des camions, allées de 3 m…"></textarea>' +
+      '<div class="reco"><b>Les machines qui vous correspondent</b><p class="mu" style="margin:2px 0 8px">Classées automatiquement selon vos réponses. Touchez-en une pour la souhaiter.</p><div id="rc"></div></div></div>' +
       '<div class="card"><b>2. Durée</b><div id="pk" style="margin-top:8px"></div></div>' +
       '<div class="card"><b>3. Transport</b><div class="chips"><button type="button" class="chip on" data-mo="enlevement">Je viens la chercher à Ardon</button><button type="button" class="chip" data-mo="livraison">Livraison sur chantier</button></div>' +
       '<div id="livW" hidden><label class="l" for="adr">Adresse du chantier</label><input class="f" id="adr" placeholder="Rue, n°, NPA, localité"><label class="l" for="zn">Région</label><select class="f" id="zn">' + DB.zones.map(function (z) { return '<option value="' + z.id + '">' + esc(z.nom) + "</option>"; }).join("") + "</select></div></div>" +
@@ -319,16 +332,33 @@
       '<label class="l" for="em">E-mail (pour recevoir l\'offre)</label><input class="f" id="em" type="email" value="' + esc(me.email) + '" required></div>' +
       '<button class="btn" id="go" disabled>Envoyer ma demande</button><p class="mu" style="text-align:center" id="gm">Choisissez vos dates pour envoyer la demande.</p></form>';
     function chips(attr, fn) { app.querySelectorAll("[" + attr + "]").forEach(function (x) { x.onclick = function () { app.querySelectorAll("[" + attr + "]").forEach(function (y) { y.classList.toggle("on", y === x); }); fn(x.getAttribute(attr)); }; }); }
-    chips("data-cat", function (v) { b.cat = v; });
-    chips("data-us", function (v) { b.usage = v; });
+    chips("data-tk", function (v) { b.tache = v; b.cat = ""; reco(); });
+    chips("data-us", function (v) { b.usage = v; reco(); });
+    chips("data-sol", function (v) { b.sol = v; reco(); });
+    $("ch").oninput = function () { b.charge = +$("ch").value || 0; reco(); };
+    $("ht").oninput = function () { b.hauteur = +$("ht").value || 0; reco(); };
+    function reco() {
+      var l = DB.machines.filter(function (x) { return x.visible && x.etat !== "longue"; }).map(function (x) { return { m: x, s: score(x, b), libre: sel.a && !attenteDates ? liberee(x, sel.a, sel.b) : null }; })
+        .sort(function (x, y) { return y.s.pct - x.s.pct || (y.libre === true) - (x.libre === true); }).slice(0, 4);
+      $("rc").innerHTML = l.map(function (x, i) {
+        var c = x.s.pct >= 85 ? "ok" : x.s.pct >= 60 ? "or" : "red";
+        return '<button type="button" class="pick-m' + (souhait === x.m.id ? " on" : "") + '" data-sh="' + x.m.id + '"><div class="img fl">' + icone(x.m.icone) + '</div><div style="flex:1;min-width:0;text-align:left"><b>' + esc(x.m.nom) + "</b>" +
+          '<div class="mu">' + x.m.cap + " kg · levée " + (x.m.lev / 1000).toLocaleString("fr-CH") + " m" + (x.s.why.length ? " · " + esc(x.s.why.join(", ")) : "") + "</div>" +
+          '<span class="pill ' + c + '">' + (i === 0 && x.s.pct >= 60 ? "Meilleur choix · " : "") + x.s.pct + " %</span>" + (x.libre === true ? ' <span class="pill ok">Libre</span>' : x.libre === false ? ' <span class="pill red">Prise sur vos dates</span>' : "") + "</div></button>";
+      }).join("");
+      $("rc").querySelectorAll("[data-sh]").forEach(function (bt) { bt.onclick = function () { souhait = souhait === bt.dataset.sh ? "" : bt.dataset.sh; reco(); }; });
+    }
+    var attenteDates = true;
     chips("data-mo", function (v) { mode = v; $("livW").hidden = mode !== "livraison"; $("adr").required = mode === "livraison"; });
-    picker($("pk"), null, sel, function (s, att) { var ok = !att && s.a; $("go").disabled = !ok; $("gm").textContent = ok ? "Nous vous répondons par e-mail, en général dans la journée." : "Choisissez vos dates pour envoyer la demande."; });
+    reco();
+    picker($("pk"), null, sel, function (s, att) { attenteDates = att; reco(); var ok = !att && s.a; $("go").disabled = !ok; $("gm").textContent = ok ? "Nous vous répondons par e-mail, en général dans la journée." : "Choisissez vos dates pour envoyer la demande."; });
     $("fr").onsubmit = function (e) {
       e.preventDefault();
       if (!sel.a) return toast("Choisissez vos dates");
       var v = function (i) { return $(i).value.trim(); };
       b.charge = +v("ch") || 0; b.hauteur = +v("ht") || 0; b.texte = v("tx");
-      var r = { id: uid(), machine: null, souhait: m ? m.id : "", besoin: b, debut: sel.a, fin: sel.b, client: v("cl"), contact: v("ct"), tel: v("tl"), email: v("em"), mode: mode, zone: mode === "livraison" ? $("zn").value : "", adresse: mode === "livraison" ? v("adr") : "", statut: "demande", note: "", cree: iso(today()), moi: true };
+      if (!b.cat) { var best = DB.machines.filter(function (x) { return x.visible; }).sort(function (x, y) { return score(y, b).pct - score(x, b).pct; })[0]; if (best) b.cat = best.cat; }
+      var r = { id: uid(), machine: null, souhait: souhait, besoin: b, debut: sel.a, fin: sel.b, client: v("cl"), contact: v("ct"), tel: v("tl"), email: v("em"), mode: mode, zone: mode === "livraison" ? $("zn").value : "", adresse: mode === "livraison" ? v("adr") : "", statut: "demande", note: "", cree: iso(today()), moi: true };
       DB.reservations.push(r); DB.moi = { client: r.client, contact: r.contact, tel: r.tel, email: r.email }; save();
       toast("Demande envoyée : vous recevrez l'offre par e-mail"); go("mes");
     };
@@ -499,13 +529,13 @@
       '<button class="btn" id="env">Envoyer l\'offre par e-mail</button>';
     function liste() {
       var a = $("d1").value, b = $("d2").value < a ? a : $("d2").value;
-      var l = DB.machines.filter(function (m) { return m.etat !== "longue"; }).map(function (m) { return { m: m, libre: liberee(m, a, b, r.id), ok: convient(m, r.besoin) }; })
-        .sort(function (x, y) { return (y.libre - x.libre) || (y.ok - x.ok) || (x.m.id === r.souhait ? -1 : 0); });
-      if (!mid) { var f = l.filter(function (x) { return x.libre && x.ok; })[0]; if (f) mid = f.m.id; }
+      var l = DB.machines.filter(function (m) { return m.etat !== "longue"; }).map(function (m) { var sc = score(m, r.besoin || {}); return { m: m, libre: liberee(m, a, b, r.id), ok: sc.pct >= 85, sc: sc }; })
+        .sort(function (x, y) { return (y.libre - x.libre) || (y.sc.pct - x.sc.pct) || (x.m.id === r.souhait ? -1 : 0); });
+      if (!mid) { var f = l.filter(function (x) { return x.libre && x.m.id === r.souhait; })[0] || l.filter(function (x) { return x.libre; })[0]; if (f) mid = f.m.id; }
       $("ml").innerHTML = l.map(function (x) {
         var m = x.m;
         return '<button type="button" class="pick-m' + (mid === m.id ? " on" : "") + '" data-m="' + m.id + '"' + (x.libre ? "" : " disabled") + '><div class="img fl">' + icone(m.icone) + '</div><div style="flex:1;min-width:0;text-align:left"><b>' + esc(m.nom) + '</b><div class="mu">N° ' + esc(m.id) + " · " + m.cap + " kg · " + (m.lev / 1000).toLocaleString("fr-CH") + " m · " + m.heures + " h</div>" +
-          (x.libre ? (x.ok ? '<span class="pill ok">Convient</span>' : '<span class="pill">Autre type</span>') + (m.etat === "check" ? ' <span class="pill bl">En check</span>' : "") + (m.id === r.souhait ? ' <span class="pill or">Souhaitée</span>' : "") : '<span class="pill red">Prise sur ces dates</span>') + "</div></button>";
+          (x.libre ? '<span class="pill ' + (x.sc.pct >= 85 ? "ok" : x.sc.pct >= 60 ? "or" : "red") + '">Correspond à ' + x.sc.pct + " %</span>" + (x.sc.why.length ? ' <span class="mu" style="font-size:12px">' + esc(x.sc.why.join(", ")) + "</span>" : "") + (m.etat === "check" ? ' <span class="pill bl">En check</span>' : "") + (m.id === r.souhait ? ' <span class="pill or">Souhaitée</span>' : "") : '<span class="pill red">Prise sur ces dates</span>') + "</div></button>";
       }).join("");
       $("ml").querySelectorAll("[data-m]").forEach(function (bt) { bt.onclick = function () { mid = bt.dataset.m; liste(); }; });
       prixMaj();
