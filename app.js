@@ -783,7 +783,7 @@
   };
 
   /* Écran « caisse » : une grande tuile par type de machine, puis filtres levée et capacité */
-  var fLev = "", fCap = "", fMq = "", tri = "lev", dCat = "";
+  var fLev = "", fCap = "", fMq = "", fNrj = "", tri = "lev", dCat = "";
   var LEV = [["0-3000", "jusqu'à 3 m"], ["3000-5000", "3 à 5 m"], ["5000-8000", "5 à 8 m"], ["8000-99999", "plus de 8 m"]];
   var CAP = [["0-1000", "jusqu'à 1 t"], ["1000-2000", "1 à 2 t"], ["2000-3500", "2 à 3,5 t"], ["3500-99999", "plus de 3,5 t"]];
   function dans(v, f) { if (!f) return true; var p = f.split("-"); return v > +p[0] && v <= +p[1]; }
@@ -798,12 +798,15 @@
       return;
     }
     var c = cat(cid); if (!c.id) return go("caisse");
-    if (dCat !== cid) { fLev = fCap = fMq = ""; dCat = cid; }
+    if (dCat !== cid) { fLev = fCap = fMq = fNrj = ""; dCat = cid; }
     var tout = DB.machines.filter(function (m) { return m.cat === cid; });
     var mq = []; tout.forEach(function (m) { if (!mq.some(function (x) { return x.toUpperCase() === m.marque.toUpperCase(); })) mq.push(m.marque); });
     function deMq(m, q) { return !q || m.marque.toUpperCase() === q.toUpperCase(); }
-    var ms = tout.filter(function (m) { return deMq(m, fMq); })
-      .sort(function (x, y) { return tri === "cap" ? x.cap - y.cap || x.lev - y.lev : x.lev - y.lev || x.cap - y.cap; });
+    function nrj(m) { return m.specs && m.specs.Moteur === "Diesel" ? "Diesel" : /lectrique/i.test(m.nom) ? "Électrique" : ""; }
+    var nrjs = []; tout.forEach(function (m) { if (deMq(m, fMq) && nrj(m) && nrjs.indexOf(nrj(m)) < 0) nrjs.push(nrj(m)); });
+    if (nrjs.indexOf(fNrj) < 0) fNrj = "";
+    var ms = tout.filter(function (m) { return deMq(m, fMq) && (!fNrj || nrj(m) === fNrj); })
+      .sort(function (x, y) { return (x.etat === "longue") - (y.etat === "longue") || x.cap - y.cap || x.lev - y.lev; });
     function chips(L, f, attr) {
       return '<div class="chips" style="margin-top:4px"><button class="chip' + (f ? "" : " on") + '" ' + attr + '="">Toutes</button>' + L.map(function (x) {
         var n = tout.filter(function (m) { return deMq(m, fMq) && dans(attr === "data-lv" ? m.lev : m.cap, x[0]); }).length;
@@ -815,12 +818,14 @@
         var n = tout.filter(function (m) { return deMq(m, q); }).length;
         return '<button class="mq' + (fMq === q ? " on" : "") + (n ? "" : " zero") + '" data-mq="' + esc(q) + '">' + esc(q) + "<span>" + (n ? n + " machine" + (n > 1 ? "s" : "") : "aucune") + "</span></button>";
       }).join("") + "</div>" : "") +
+      (nrjs.length > 1 ? '<div class="mqs">' + [["", "Tous"]].concat(nrjs.map(function (x) { return [x, x]; })).map(function (x) { return '<button class="mq' + (fNrj === x[0] ? " on" : "") + '" data-nj="' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div>" : "") +
       (tout.length ? (ms.length ? ms.map(function (m) {
           var e = etatMachine(m), ok = m.etat !== "longue";
-          return '<div class="cm"><div class="img fl">' + icone(m.icone) + '</div><div class="cm-tx"><b>' + esc(m.modele.toUpperCase().indexOf(m.marque.toUpperCase()) === 0 ? m.modele : m.marque + " " + m.modele) + '</b><span class="mu">N° ' + esc(m.id) + (m.specs && m.specs["Année"] ? " · " + esc(m.specs["Année"]) : "") + '</span><div class="cm-sp"><span>↕ <b>' + mtr(m.lev) + "</b></span><span>⚖ <b>" + m.cap.toLocaleString("fr-CH") + ' kg</b></span></div><span class="pill ' + e[1] + '">' + e[0] + "</span></div>" +
+          return '<div class="cm"><div class="img fl">' + icone(m.icone) + '</div><div class="cm-tx"><b>' + esc(m.modele.toUpperCase().indexOf(m.marque.toUpperCase()) === 0 ? m.modele : m.marque + " " + m.modele) + '</b><span class="mu">N° ' + esc(m.id) + (m.specs && m.specs["Année"] ? " · " + esc(m.specs["Année"]) : "") + (nrj(m) ? " · " + nrj(m) : "") + '</span><div class="cm-sp"><span>↕ <b>' + mtr(m.lev) + "</b></span><span>⚖ <b>" + m.cap.toLocaleString("fr-CH") + ' kg</b></span></div><span class="pill ' + e[1] + '">' + e[0] + "</span></div>" +
             (ok ? '<a class="btn sm" href="#louer/' + m.id + '">Louer</a>' : '<span class="mu" style="font-size:12px;max-width:80px;text-align:right">Pas disponible</span>') + "</div>";
         }).join("") : "") : '<div class="card"><p style="margin:0">Aucune machine de ce type en location pour l\'instant.</p></div>');
     app.querySelectorAll("[data-mq]").forEach(function (x) { x.onclick = function () { fMq = x.dataset.mq; VUES.caisse(cid); }; });
+    app.querySelectorAll("[data-nj]").forEach(function (x) { x.onclick = function () { fNrj = x.dataset.nj; VUES.caisse(cid); }; });
     app.querySelectorAll("[data-lv]").forEach(function (x) { x.onclick = function () { fLev = x.dataset.lv; VUES.caisse(cid); }; });
     app.querySelectorAll("[data-cp]").forEach(function (x) { x.onclick = function () { fCap = x.dataset.cp; VUES.caisse(cid); }; });
     app.querySelectorAll("[data-tr]").forEach(function (x) { x.onclick = function () { tri = x.dataset.tr; VUES.caisse(cid); }; });
