@@ -563,15 +563,15 @@
   /* Neuwerth fait l'offre : choix de la machine disponible, avec ou sans transport */
   VUES.envoyer = function (id) {
     var r = resa(id); if (!r) return go("tableau");
-    var pj = r.pj || null, mid = r.machine || "", mode = r.mode, zid = r.zone || DB.zones[0].id;
+    var pj = r.pj || null, ouvert = false, mid = r.machine || "", mode = r.mode, tr = r.tr ? JSON.parse(JSON.stringify(r.tr)) : { veh: "nw", zone: "z1", type: "22t", grue: false };
     app.innerHTML = '<div class="hd"><a class="back" href="#tableau">← À faire</a></div><h1 class="ph1">Faire l\'offre</h1>' +
       '<div class="card"><b>' + esc(r.client) + "</b> · " + esc(r.contact) + '<div class="mu">' + esc(r.email) + " · " + esc(r.tel) + "</div>" +
       (r.besoin ? '<p style="margin:8px 0 0">Besoin : <b>' + esc(besoinTx(r.besoin) || "à préciser") + "</b></p>" + (r.besoin.texte ? '<p class="mu" style="margin:2px 0 0">« ' + esc(r.besoin.texte) + " »</p>" : "") : "") +
       (r.souhait ? '<p class="mu" style="margin:4px 0 0">Machine souhaitée : N° ' + esc(r.souhait) + "</p>" : "") +
       '<p style="margin:4px 0 0">' + periode(r) + " · " + nbJours(r.debut, r.fin) + " j · " + (r.mode === "livraison" ? "souhaite la livraison" + (r.adresse ? " : " + esc(r.adresse) : "") : "vient la chercher à Ardon") + "</p></div>" +
-      '<h2 class="h2">Machine proposée</h2><div id="ml"></div>' +
+      '<h2 class="h2">Machine proposée</h2><p class="mu" style="margin-top:-4px">' + (r.besoin && r.besoin.cat ? esc(cat(r.besoin.cat).nom) + " libres sur ces dates, la plus adaptée en premier." : "Machines libres sur ces dates.") + '</p><div id="ml"></div>' +
       '<h2 class="h2">Transport</h2><div class="card"><div class="chips" style="margin-top:0"><button type="button" class="chip" data-mo="livraison">Avec transport</button><button type="button" class="chip" data-mo="enlevement">Sans transport (enlèvement à Ardon)</button></div>' +
-      '<div id="znW"><select class="f" id="zn">' + DB.zones.map(function (z) { return '<option value="' + z.id + '"' + (z.id === zid ? " selected" : "") + ">" + esc(z.nom) + " · " + chf0(z.prix) + " le trajet</option>"; }).join("") + '</select><input class="f" id="adr" value="' + esc(r.adresse) + '" placeholder="Adresse du chantier"></div></div>' +
+      '<div id="znW"><div id="trW"></div>' + '<input class="f" id="adr" value="' + esc(r.adresse) + '" placeholder="Adresse du chantier"></div></div>' +
       '<h2 class="h2">Prix</h2><div class="card"><div class="row"><div><label class="l" for="d1">Du</label><input class="f" type="date" id="d1" value="' + r.debut + '"></div><div><label class="l" for="d2">Au</label><input class="f" type="date" id="d2" value="' + r.fin + '"></div></div>' +
       '<label class="l" for="rm">Remise sur la location (%)</label><input class="f" id="rm" type="number" min="0" max="50" value="' + (r.remise || 0) + '"><div id="pv"></div></div>' +
       '<div class="card"><label class="l" for="ms">Message au client</label><textarea class="f" id="ms" placeholder="Merci pour votre demande. Livraison prévue le matin entre 7 h et 9 h.">' + esc(r.message || "") + "</textarea>" +
@@ -580,25 +580,35 @@
       '<button class="btn" id="env">Envoyer l\'offre par e-mail</button>';
     function liste() {
       var a = $("d1").value, b = $("d2").value < a ? a : $("d2").value;
-      var l = DB.machines.filter(function (m) { return m.etat !== "longue"; }).map(function (m) { var sc = score(m, r.besoin || {}); return { m: m, libre: liberee(m, a, b, r.id), ok: sc.pct >= 85, sc: sc }; })
+      var bc = r.besoin && r.besoin.cat, l = DB.machines.filter(function (m) { return m.etat !== "longue" && (!bc || m.cat === bc); }).map(function (m) { var sc = score(m, r.besoin || {}); return { m: m, libre: liberee(m, a, b, r.id), ok: sc.pct >= 85, sc: sc }; })
         .sort(function (x, y) { return (y.libre - x.libre) || ((x.m.id === r.souhait ? 0 : 1) - (y.m.id === r.souhait ? 0 : 1)) || (y.sc.pct - x.sc.pct); });
       if (!mid) { var f = l.filter(function (x) { return x.libre && x.m.id === r.souhait; })[0] || l.filter(function (x) { return x.libre; })[0]; if (f) mid = f.m.id; }
-      $("ml").innerHTML = l.map(function (x) {
+      l = l.filter(function (x) { return x.libre; });
+      if (mid && !l.some(function (x) { return x.m.id === mid; })) mid = l.length ? l[0].m.id : "";
+      var vus = ouvert ? l : l.filter(function (x) { return x.m.id === mid; });
+      $("ml").innerHTML = (l.length ? "" : '<div class="card"><p style="margin:0">Aucune machine de ce type libre sur ces dates. Changez les dates ci-dessous.</p></div>') + vus.map(function (x) {
         var m = x.m;
         return '<button type="button" class="pick-m' + (mid === m.id ? " on" : "") + '" data-m="' + m.id + '"' + (x.libre ? "" : " disabled") + '><div class="img fl">' + icone(m.icone) + '</div><div style="flex:1;min-width:0;text-align:left"><b>' + esc(m.nom) + '</b><div class="mu">N° ' + esc(m.id) + " · " + m.cap + " kg · " + (m.lev / 1000).toLocaleString("fr-CH") + " m · " + m.heures + " h</div>" +
           (x.libre ? '<span class="pill ' + (x.sc.pct >= 85 ? "ok" : x.sc.pct >= 60 ? "or" : "red") + '">Correspond à ' + x.sc.pct + " %</span>" + (x.sc.why.length ? ' <span class="mu" style="font-size:12px">' + esc(x.sc.why.join(", ")) + "</span>" : "") + (m.etat === "check" ? ' <span class="pill bl">En check</span>' : "") + (m.id === r.souhait ? ' <span class="pill or">Souhaitée</span>' : "") : '<span class="pill red">Prise sur ces dates</span>') + "</div></button>";
       }).join("");
-      $("ml").querySelectorAll("[data-m]").forEach(function (bt) { bt.onclick = function () { mid = bt.dataset.m; liste(); }; });
+      if (l.length > 1) $("ml").innerHTML += '<button type="button" class="btn g" id="chg">' + (ouvert ? "Fermer la liste" : "Changer de machine (" + l.length + " libres" + (bc ? " · " + esc(cat(bc).nom) : "") + ")") + "</button>";
+      $("ml").querySelectorAll("[data-m]").forEach(function (bt) { bt.onclick = function () { mid = bt.dataset.m; ouvert = false; liste(); window.scrollTo(0, $("ml").getBoundingClientRect().top + window.scrollY - 140); }; });
+      if ($("chg")) $("chg").onclick = function () { ouvert = !ouvert; liste(); };
       prixMaj();
     }
     function prixMaj() {
       app.querySelectorAll("[data-mo]").forEach(function (x) { x.classList.toggle("on", x.dataset.mo === mode); });
       $("znW").hidden = mode !== "livraison";
+      var v = vehicule(tr.veh) || DB.transport.vehicules[0]; tr.veh = v.id; if (v.zones.indexOf(tr.zone) < 0) tr.zone = v.zones[0]; if (v.types.length && !v.types.some(function (t) { return t[0] === tr.type; })) tr.type = v.types[0][0];
+      $("trW").innerHTML = '<div class="row"><select class="f" id="tv">' + DB.transport.vehicules.map(function (x) { return '<option value="' + x.id + '"' + (x.id === v.id ? " selected" : "") + ">" + esc(x.nom) + "</option>"; }).join("") + '</select><select class="f" id="tz">' + v.zones.map(function (z) { return '<option value="' + z + '"' + (z === tr.zone ? " selected" : "") + ">" + esc(nomZone(z)) + "</option>"; }).join("") + "</select></div>" +
+        (v.types.length ? '<div class="row"><select class="f" id="tt">' + v.types.map(function (t) { return '<option value="' + t[0] + '"' + (t[0] === tr.type ? " selected" : "") + ">" + t[1] + "</option>"; }).join("") + '</select><label class="f" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="tg"' + (tr.grue ? " checked" : "") + "> Supplément grue</label></div>" : "");
+      $("tv").onchange = function () { tr.veh = this.value; prixMaj(); }; $("tz").onchange = function () { tr.zone = this.value; prixMaj(); };
+      if ($("tt")) $("tt").onchange = function () { tr.type = this.value; prixMaj(); }; if ($("tg")) $("tg").onchange = function () { tr.grue = this.checked; prixMaj(); };
       var m = machine(mid);
-      $("pv").innerHTML = m ? lignesPrix(calcul(m, $("d1").value, $("d2").value, mode, $("zn").value, +$("rm").value || 0), m) : '<p class="mu">Choisissez une machine.</p>';
+      $("pv").innerHTML = m ? lignesPrix(calcul(m, $("d1").value, $("d2").value, mode, tr, +$("rm").value || 0), m) : '<p class="mu">Choisissez une machine.</p>';
     }
     app.querySelectorAll("[data-mo]").forEach(function (x) { x.onclick = function () { mode = x.dataset.mo; prixMaj(); }; });
-    $("d1").onchange = liste; $("d2").onchange = liste; $("rm").oninput = prixMaj; $("zn").onchange = prixMaj;
+    $("d1").onchange = liste; $("d2").onchange = liste; $("rm").oninput = prixMaj;
     liste();
     $("pjf").onchange = function (e) {
       var f = e.target.files[0]; if (!f) return;
@@ -609,7 +619,7 @@
       if (!mid) return toast("Choisissez une machine");
       if ($("d2").value < $("d1").value) return toast("Dates incohérentes");
       if (mode === "livraison" && !$("adr").value.trim()) return toast("Indiquez l'adresse de livraison");
-      r.machine = mid; r.debut = $("d1").value; r.fin = $("d2").value; r.mode = mode; r.zone = mode === "livraison" ? $("zn").value : ""; r.adresse = mode === "livraison" ? $("adr").value.trim() : "";
+      r.machine = mid; r.debut = $("d1").value; r.fin = $("d2").value; r.mode = mode; r.tr = mode === "livraison" ? JSON.parse(JSON.stringify(tr)) : null; r.zone = ""; r.adresse = mode === "livraison" ? $("adr").value.trim() : "";
       r.remise = Math.max(0, Math.min(50, +$("rm").value || 0)); r.message = $("ms").value.trim(); r.pj = pj;
       r.statut = "offre"; r.offreLe = iso(today()); save(); go("mail/offre/" + r.id);
     };
