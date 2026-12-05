@@ -14,7 +14,7 @@
   /* ---------- données ---------- */
   /* Démo vide : aucune réservation, toutes les machines prêtes (sauf location longue). « Exemples » recharge des locations fictives. */
   function vide() { var x = NW_SEED(); x.reservations = []; x.edl = []; x.moi = { client: "", contact: "", tel: "", email: "" }; x.machines.forEach(function (m) { if (m.etat !== "longue") m.etat = "pret"; }); return x; }
-  function load() { try { var x = JSON.parse(localStorage.getItem(KEY)); if (x && x.machines) { var sd = NW_SEED(); x.categories = sd.categories; if (!x.transport) x.transport = sd.transport; sd.machines.forEach(function (m) { var y = x.machines.filter(function (z) { return z.id === m.id; })[0]; if (!y) x.machines.push(m); else ["marque", "modele", "nom", "cat", "icone", "specs", "cap", "lev", "permis"].forEach(function (k) { y[k] = m[k]; }); }); return x; } } catch (e) {} return vide(); }
+  function load() { try { var x = JSON.parse(localStorage.getItem(KEY)); if (x && x.machines) { var sd = NW_SEED(); x.categories = sd.categories; if (!x.transport) x.transport = sd.transport; sd.machines.forEach(function (m) { var y = x.machines.filter(function (z) { return z.id === m.id; })[0]; if (!y) x.machines.push(m); else ["marque", "modele", "nom", "cat", "icone", "specs", "cap", "lev", "permis"].forEach(function (k) { y[k] = m[k]; }); if (m.etat === "longue" || y.etat === "longue") y.etat = m.etat; }); x.machines = x.machines.filter(function (y) { return sd.machines.some(function (m) { return m.id === y.id; }); }); return x; } } catch (e) {} return vide(); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) { toast("Mémoire du navigateur pleine : fichier ou photos non gardés"); } }
   function reset(ex) { DB = ex ? NW_SEED() : vide(); save(); toast(ex ? "Exemples chargés" : "Démo remise à zéro"); go("caisse"); }
   function machine(id) { return DB.machines.filter(function (m) { return m.id === id; })[0]; }
@@ -111,7 +111,7 @@
   }
   /* État de la machine vu par Neuwerth : Prêt, En check, En location */
   function etatMachine(m) {
-    if (m.etat === "longue") return ["En location longue", "red", "location"];
+    if (m.etat === "longue") return ["En location", "red", "location"];
     var enc = DB.reservations.filter(function (r) { return r.machine === m.id && DEHORS[r.statut]; })[0];
     if (enc) return ["En location", "or", "location", enc];
     if (m.etat === "check") return ["En check", "bl", "check"];
@@ -804,7 +804,7 @@
       app.innerHTML = '<h1 class="ph1">Quelle machine ?</h1><p class="next">👉 Touchez le type de machine que le client demande.</p><div class="caisse">' +
         DB.categories.map(function (c) {
           var ms = DB.machines.filter(function (m) { return m.cat === c.id; }), pr = ms.filter(function (m) { return etatMachine(m)[2] === "pret"; }).length;
-          return '<a class="ct' + (ms.length ? "" : " vide") + '" href="#caisse/' + c.id + '">' + icone(c.icone) + "<b>" + esc(c.nom) + "</b><span>" + (ms.length ? '<i class="dot' + (pr ? " ok" : "") + '"></i>' + pr + " prête" + (pr > 1 ? "s" : "") + " sur " + ms.length : "Pas en flotte") + "</span></a>";
+          return '<a class="ct' + (ms.length ? "" : " vide") + '" href="#caisse/' + c.id + '">' + icone(c.icone) + "<b>" + esc(c.nom) + "</b><span>" + (ms.length ? '<i class="dot' + (pr ? " ok" : "") + '"></i>' + pr + " dispo sur " + ms.length : "Pas en flotte") + "</span></a>";
         }).join("") + '</div>';
       return;
     }
