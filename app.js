@@ -816,7 +816,16 @@
     function nrj(m) { return m.specs && m.specs.Moteur === "Diesel" ? "Diesel" : /lectrique/i.test(m.nom) ? "Électrique" : ""; }
     var nrjs = []; tout.forEach(function (m) { if (deMq(m, fMq) && nrj(m) && nrjs.indexOf(nrj(m)) < 0) nrjs.push(nrj(m)); });
     if (nrjs.indexOf(fNrj) < 0) fNrj = "";
-    var ms = tout.filter(function (m) { return deMq(m, fMq) && (!fNrj || nrj(m) === fNrj); })
+    var BC = [[0, 1000, "≤ 1 t"], [1000, 1500, "1,1 – 1,5 t"], [1500, 2000, "1,6 – 2 t"], [2000, 2500, "2,1 – 2,5 t"], [2500, 3500, "2,6 – 3,5 t"], [3500, 5000, "3,6 – 5 t"], [5000, 1e6, "> 5 t"]];
+    var BL = [[1, 3500, "≤ 3,5 m"], [3500, 4500, "3,6 – 4,5 m"], [4500, 5000, "4,6 – 5 m"], [5000, 6000, "5,1 – 6 m"], [6000, 10000, "6,1 – 10 m"], [10000, 1e6, "> 10 m"]];
+    function inB(v, k) { if (!k) return true; var p = k.split("-"); return v > +p[0] && v <= +p[1]; }
+    function base(m, sauf) { return deMq(m, fMq) && (!fNrj || nrj(m) === fNrj) && (sauf === "c" || inB(m.cap, fCap)) && (sauf === "l" || inB(m.lev, fLev)); }
+    function rangee(B, f, attr, champ, sauf, titre) {
+      var t = B.map(function (b) { return [b[0] + "-" + b[1], b[2], tout.filter(function (m) { return base(m, sauf) && inB(m[champ], b[0] + "-" + b[1]); }).length]; }).filter(function (x) { return x[2]; });
+      if (t.length < 2 && !f) return "";
+      return '<label class="l">' + titre + '</label><div class="mqs num">' + '<button class="mq' + (f ? "" : " on") + '" ' + attr + '="">Toutes</button>' + t.map(function (x) { return '<button class="mq' + (f === x[0] ? " on" : "") + '" ' + attr + '="' + x[0] + '">' + x[1] + "<span>" + x[2] + "</span></button>"; }).join("") + "</div>";
+    }
+    var ms = tout.filter(function (m) { return base(m); })
       .sort(function (x, y) { return (x.etat === "longue") - (y.etat === "longue") || x.cap - y.cap || x.lev - y.lev; });
     function chips(L, f, attr) {
       return '<div class="chips" style="margin-top:4px"><button class="chip' + (f ? "" : " on") + '" ' + attr + '="">Toutes</button>' + L.map(function (x) {
@@ -830,6 +839,7 @@
         return '<button class="mq' + (fMq === q ? " on" : "") + (n ? "" : " zero") + '" data-mq="' + esc(q) + '">' + esc(q) + "<span>" + (n ? n + " machine" + (n > 1 ? "s" : "") : "aucune") + "</span></button>";
       }).join("") + "</div>" : "") +
       (nrjs.length > 1 ? '<div class="mqs">' + [["", "Tous"]].concat(nrjs.map(function (x) { return [x, x]; })).map(function (x) { return '<button class="mq' + (fNrj === x[0] ? " on" : "") + '" data-nj="' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div>" : "") +
+      rangee(BC, fCap, "data-cp", "cap", "c", "Capacité") + rangee(BL, fLev, "data-lv", "lev", "l", "Hauteur de levée") +
       (tout.length ? (ms.length ? ms.map(function (m) {
           var e = etatMachine(m), ok = m.etat !== "longue";
           return '<div class="cm"><div class="img fl">' + icone(m.icone) + '</div><div class="cm-tx"><b>' + esc(m.modele.toUpperCase().indexOf(m.marque.toUpperCase()) === 0 ? m.modele : m.marque + " " + m.modele) + '</b><span class="mu">N° ' + esc(m.id) + (m.specs && m.specs["Année"] ? " · " + esc(m.specs["Année"]) : "") + (nrj(m) ? " · " + nrj(m) : "") + '</span><div class="cm-sp"><span>↕ <b>' + mtr(m.lev) + "</b></span><span>⚖ <b>" + m.cap.toLocaleString("fr-CH") + ' kg</b></span></div><span class="pill ' + e[1] + '">' + e[0] + "</span></div>" +
