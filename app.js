@@ -816,13 +816,29 @@
   var CAP = [["0-1000", "jusqu'à 1 t"], ["1000-2000", "1 à 2 t"], ["2000-3500", "2 à 3,5 t"], ["3500-99999", "plus de 3,5 t"]];
   function dans(v, f) { if (!f) return true; var p = f.split("-"); return v > +p[0] && v <= +p[1]; }
   function mtr(mm) { if (!mm) return "? m"; return (mm / 1000).toLocaleString("fr-CH", { maximumFractionDigits: 1 }) + " m"; }
+  function nrj(m) { return m.specs && m.specs.Moteur === "Diesel" ? "Diesel" : /lectrique/i.test(m.nom) ? "Électrique" : ""; }
+  function ligneM(m) {
+          var e = etatMachine(m), ok = m.etat !== "longue";
+          return '<div class="cm"><div class="img fl">' + icone(m.icone) + '</div><div class="cm-tx"><b>' + esc(m.modele.toUpperCase().indexOf(m.marque.toUpperCase()) === 0 ? m.modele : m.marque + " " + m.modele) + '</b><span class="mu">N° ' + esc(m.id) + (m.specs && m.specs["Année"] ? " · " + esc(m.specs["Année"]) : "") + (nrj(m) ? " · " + nrj(m) : "") + '</span><div class="cm-sp"><span>↕ <b>' + mtr(m.lev) + "</b></span><span>⚖ <b>" + m.cap.toLocaleString("fr-CH") + ' kg</b></span></div><span class="pill ' + e[1] + '">' + e[0] + "</span></div>" +
+            (ok ? '<a class="btn sm" href="#louer/' + m.id + '">Louer</a>' : '<span class="mu" style="font-size:12px;max-width:80px;text-align:right">Pas disponible</span>') + "</div>";
+  }
+  /* Recherche : n° de série (complet ou partiel, version réelle), n° affiché, modèle ou marque */
+  function cherche(q) {
+    q = q.trim().toUpperCase().replace(/\s+/g, ""); if (!q) return [];
+    return DB.machines.filter(function (m) { return [m.serie || "", m.id, m.modele, m.marque].some(function (x) { return String(x).toUpperCase().replace(/\s+/g, "").indexOf(q) >= 0; }); })
+      .sort(function (x, y) { return (x.etat === "longue") - (y.etat === "longue") || x.cap - y.cap; });
+  }
+  var qRech = "";
   VUES.caisse = function (cid) {
     if (!cid) {
-      app.innerHTML = '<h1 class="ph1">Quelle machine ?</h1><p class="next">👉 Touchez le type de machine que le client demande.</p><div class="caisse">' +
+      app.innerHTML = '<h1 class="ph1">Quelle machine ?</h1><input class="f rech" id="rq" type="search" placeholder="🔍 N° de série, n° ou modèle" value="' + esc(qRech) + '"><div id="rr"></div><div id="tiles"><p class="next">👉 Touchez le type de machine que le client demande.</p><div class="caisse">' +
         DB.categories.map(function (c) {
           var ms = DB.machines.filter(function (m) { return m.cat === c.id; }), pr = ms.filter(function (m) { return etatMachine(m)[2] === "pret"; }).length;
           return '<a class="ct' + (ms.length ? "" : " vide") + '" href="#caisse/' + c.id + '">' + icone(c.icone) + "<b>" + esc(c.nom) + "</b><span>" + (ms.length ? '<i class="dot' + (pr ? " ok" : "") + '"></i>' + pr + " dispo sur " + ms.length : "Pas en flotte") + "</span></a>";
-        }).join("") + '</div>';
+        }).join("") + '</div></div>';
+      function maj() { var l = cherche(qRech); $("tiles").hidden = !!qRech.trim(); $("rr").innerHTML = qRech.trim() ? (l.length ? '<p class="mu">' + l.length + " machine" + (l.length > 1 ? "s" : "") + "</p>" + l.slice(0, 50).map(ligneM).join("") : '<p class="mu">Aucune machine trouvée.</p>') : ""; }
+      $("rq").oninput = function () { qRech = $("rq").value; maj(); };
+      maj();
       return;
     }
     var c = cat(cid); if (!c.id) return go("caisse");
@@ -830,7 +846,6 @@
     var tout = DB.machines.filter(function (m) { return m.cat === cid; });
     var mq = []; tout.forEach(function (m) { if (!mq.some(function (x) { return x.toUpperCase() === m.marque.toUpperCase(); })) mq.push(m.marque); });
     function deMq(m, q) { return !q || m.marque.toUpperCase() === q.toUpperCase(); }
-    function nrj(m) { return m.specs && m.specs.Moteur === "Diesel" ? "Diesel" : /lectrique/i.test(m.nom) ? "Électrique" : ""; }
     var nrjs = []; tout.forEach(function (m) { if (deMq(m, fMq) && nrj(m) && nrjs.indexOf(nrj(m)) < 0) nrjs.push(nrj(m)); });
     if (nrjs.indexOf(fNrj) < 0) fNrj = "";
     var BC = [[0, 1000, "≤ 1 t"], [1000, 1500, "1,1 – 1,5 t"], [1500, 2000, "1,6 – 2 t"], [2000, 2500, "2,1 – 2,5 t"], [2500, 3500, "2,6 – 3,5 t"], [3500, 5000, "3,6 – 5 t"], [5000, 1e6, "> 5 t"]];
@@ -857,11 +872,7 @@
       }).join("") + "</div>" : "") +
       (nrjs.length > 1 ? '<div class="mqs">' + [["", "Tous"]].concat(nrjs.map(function (x) { return [x, x]; })).map(function (x) { return '<button class="mq' + (fNrj === x[0] ? " on" : "") + '" data-nj="' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div>" : "") +
       rangee(BC, fCap, "data-cp", "cap", "c", "Capacité") + rangee(BL, fLev, "data-lv", "lev", "l", "Hauteur de levée") +
-      (tout.length ? (ms.length ? ms.map(function (m) {
-          var e = etatMachine(m), ok = m.etat !== "longue";
-          return '<div class="cm"><div class="img fl">' + icone(m.icone) + '</div><div class="cm-tx"><b>' + esc(m.modele.toUpperCase().indexOf(m.marque.toUpperCase()) === 0 ? m.modele : m.marque + " " + m.modele) + '</b><span class="mu">N° ' + esc(m.id) + (m.specs && m.specs["Année"] ? " · " + esc(m.specs["Année"]) : "") + (nrj(m) ? " · " + nrj(m) : "") + '</span><div class="cm-sp"><span>↕ <b>' + mtr(m.lev) + "</b></span><span>⚖ <b>" + m.cap.toLocaleString("fr-CH") + ' kg</b></span></div><span class="pill ' + e[1] + '">' + e[0] + "</span></div>" +
-            (ok ? '<a class="btn sm" href="#louer/' + m.id + '">Louer</a>' : '<span class="mu" style="font-size:12px;max-width:80px;text-align:right">Pas disponible</span>') + "</div>";
-        }).join("") : "") : '<div class="card"><p style="margin:0">Aucune machine de ce type en location pour l\'instant.</p></div>');
+      (tout.length ? (ms.length ? ms.map(ligneM).join("") : "") : '<div class="card"><p style="margin:0">Aucune machine de ce type en location pour l\'instant.</p></div>');
     app.querySelectorAll("[data-mq]").forEach(function (x) { x.onclick = function () { fMq = x.dataset.mq; VUES.caisse(cid); }; });
     app.querySelectorAll("[data-nj]").forEach(function (x) { x.onclick = function () { fNrj = x.dataset.nj; VUES.caisse(cid); }; });
     app.querySelectorAll("[data-lv]").forEach(function (x) { x.onclick = function () { fLev = x.dataset.lv; VUES.caisse(cid); }; });
@@ -882,6 +893,16 @@
     else if (g === 4) { save(); return go(r.statut === "check" ? "atelier/" + r.id : "facture/" + r.id); }
     save(); VUES.encours();
   }
+  /* Passer une étape (ex. signature faite sur papier) */
+  function passer(r) {
+    var m = machine(r.machine), g = ETG[r.statut], t = iso(today());
+    if (g === 0) { r.signeLe = t; r.signePar = "signée hors appli"; otAuto(r); }
+    else if (g === 1) { r.statut = "prete"; r.preteLe = t; if (m && m.etat === "check") m.etat = "pret"; }
+    else if (g === 2) { r.statut = "en_cours"; r.departLe = t; }
+    else if (g === 3) { r.statut = "check"; r.retourLe = t; if (m) m.etat = "check"; }
+    else if (g === 4) { if (r.statut === "check") { r.statut = "facture"; if (m) m.etat = "pret"; } else { r.statut = "terminee"; r.factureLe = t; } }
+    save(); toast("Étape passée"); VUES.encours();
+  }
   VUES.encours = function () {
     var R = DB.reservations.filter(function (r) { return ETG[r.statut] !== undefined; });
     var act = R.filter(function (r) { return ETG[r.statut] < 5; }).sort(function (a, b) { return ETG[a.statut] - ETG[b.statut] || (a.debut < b.debut ? -1 : 1); });
@@ -891,6 +912,7 @@
       return '<div class="ec"><a class="ec-tx" href="#resa/' + r.id + '"><b>' + esc(r.client) + '</b><span class="mu">' + (m ? esc(m.modele) + " · N° " + esc(m.id) : "Machine à choisir") + " · " + fd(r.debut) + " → " + fd(r.fin) + "</span></a>" +
         '<div class="ec-et">' + ET6.map(function (x, i) { return '<i class="' + (i < g ? "ok" : i === g ? "on" : "") + '"></i>'; }).join("") + "<span>" + ET6[g] + "</span></div>" +
         (bt ? '<button class="btn" data-av="' + r.id + '">' + bt + "</button>" : "") +
+        (bt && m ? '<a href="#" class="skip" data-sk="' + r.id + '">Passer cette étape →</a>' : "") +
         (r.ot || g === 0 ? '<div class="ec-lk">' + (g === 0 ? '<a href="#mail/offre/' + r.id + '">Renvoyer l\'offre par e-mail</a>' : r.signature ? '<a href="#offre/' + r.id + '">Offre signée ✓</a>' : "") + (r.reception ? '<a href="#resa/' + r.id + '">Bon de livraison ✓</a>' : "") + (r.ot ? '<a href="#ot/' + r.id + '">Ordre de travail</a>' : "") +
           DB.edl.filter(function (e) { return e.resa === r.id; }).map(function (e) { return '<a href="#resa/' + r.id + '">Check ' + (e.type === "depart" ? "départ" : "retour") + " ✓</a>"; }).join("") + "</div>" : "") + "</div>";
     }
@@ -898,6 +920,7 @@
       (act.length ? '<p class="next">👉 Touchez le bouton rouge quand l\'étape est faite.</p>' + act.map(ligne).join("") : '<div class="card"><p style="margin:0">Aucune location en cours.</p><a class="btn" href="#caisse" style="margin-top:10px">Louer une machine</a></div>') +
       (fin.length ? '<details class="card" style="margin-top:14px"><summary>Terminées · ' + fin.length + "</summary>" + fin.map(ligne).join("") + "</details>" : "") + pied();
     app.querySelectorAll("[data-av]").forEach(function (b) { b.onclick = function () { avance(resa(b.dataset.av)); }; });
+    app.querySelectorAll("[data-sk]").forEach(function (b) { b.onclick = function (e) { e.preventDefault(); passer(resa(b.dataset.sk)); }; });
     brancherPied();
   };
 
