@@ -152,7 +152,7 @@
     if (!PARTAGE[route]) { var m = PRO[route] ? "pro" : "client"; if (m !== MODE) { MODE = m; localStorage.setItem(MKEY, MODE); } }
     renderNav(route);
     app.innerHTML = "";
-    VUES[route](h[1]);
+    VUES[route](h[1], h[2], h[3]);
     window.scrollTo(0, 0);
   }
   window.addEventListener("hashchange", render);
@@ -208,6 +208,33 @@
     return '<div class="cal">' + out.join("") + "</div>";
   }
 
+  /* Calendrier à toucher : 1er appui = premier jour, 2e appui = dernier jour */
+  function picker(el, m, sel, onChange) {
+    var attente = false;
+    function dessine() {
+      var t = today(), off = (t.getDay() + 6) % 7, out = ["lu", "ma", "me", "je", "ve", "sa", "di"].map(function (j) { return '<div class="h">' + j + "</div>"; });
+      for (var i = 0; i < off; i++) out.push('<div class="d p"></div>');
+      for (var k = 0; k < 63; k++) {
+        var j = addD(iso(t), k), x = m.etat === "longue" || occupe(m.id, j), dt = new Date(j + "T00:00:00"), cl = x ? " x" : "";
+        if (sel.a && j >= sel.a && j <= sel.b) cl += j === sel.a || j === sel.b ? " sel" : " in";
+        out.push('<button type="button" class="d' + cl + '" data-j="' + j + '"' + (x ? " disabled" : "") + ">" + (dt.getDate() === 1 || k === 0 ? '<small>' + MS[dt.getMonth()] + "</small>" : "") + dt.getDate() + "</button>");
+      }
+      el.innerHTML = '<div class="cal pick">' + out.join("") + "</div>" +
+        '<p class="pick-tx">' + (attente ? "Touchez maintenant le <b>dernier jour</b>." : sel.a ? "Du <b>" + fd(sel.a) + "</b> au <b>" + fd(sel.b) + "</b> · " + nbJours(sel.a, sel.b) + " jour" + (nbJours(sel.a, sel.b) > 1 ? "s" : "") + ' · <a href="#" class="pick-r">changer</a>' : "Touchez le <b>premier jour</b> de la location.") + "</p>";
+      el.querySelectorAll("[data-j]").forEach(function (b) {
+        b.onclick = function () {
+          var j = b.dataset.j;
+          if (!attente || j < sel.a) { sel.a = sel.b = j; attente = true; }
+          else if (!libre(m, sel.a, j)) { toast("La machine est déjà réservée entre ces dates"); return; }
+          else { sel.b = j; attente = false; }
+          dessine(); onChange(sel, attente);
+        };
+      });
+      var r = el.querySelector(".pick-r"); if (r) r.onclick = function (e) { e.preventDefault(); sel.a = sel.b = null; attente = false; dessine(); onChange(sel, true); };
+    }
+    dessine();
+  }
+
   VUES.machine = function (id) {
     var m = machine(id); if (!m || !m.visible) return go("catalogue");
     var sp = Object.keys(m.specs).map(function (k) { return "<dt>" + esc(k) + "</dt><dd>" + esc(m.specs[k]) + "</dd>"; }).join("");
@@ -218,19 +245,25 @@
       '<p class="mu" style="margin:10px 0 0;text-align:center">Prix hors TVA' + (m.permis ? " · <b>" + esc(m.permis) + " requis</b>" : "") + "</p></div>" +
       '<div class="card"><b>Caractéristiques</b><dl class="spec" style="margin:8px 0 0">' + sp + "</dl></div>" +
       (m.equip && m.equip.length ? '<div class="card"><b>Équipements</b><div class="chips" style="margin-bottom:0">' + m.equip.map(function (e) { return '<span class="pill ok">' + esc(e) + "</span>"; }).join("") + "</div></div>" : "") +
-      '<div class="card"><b>Disponibilités sur 4 semaines</b><p class="mu" style="margin:2px 0 8px">Vert : libre · rouge : déjà réservée</p>' + calendrier(m, 28) + "</div>" +
-      (m.etat === "longue" ? '<p class="note">Cette machine est en location longue durée.</p><a class="btn" href="#reserver/' + m.id + '">Demander une machine équivalente</a>' : '<a class="btn" href="#reserver/' + m.id + '">Calculer mon offre</a>');
+      (m.etat === "longue" ? '<p class="note">Cette machine est en location longue durée.</p><a class="btn" href="#reserver/' + m.id + '">Demander une machine équivalente</a>' :
+        '<div class="card"><b>Choisissez vos dates</b><p class="mu" style="margin:2px 0 8px">Vert : libre · rouge : déjà réservée</p><div id="pk"></div></div><a class="btn" id="go" hidden>Voir mon offre</a>');
+    if ($("pk")) brancherPickerMachine(m);
   };
 
-  VUES.reserver = function (id) {
+  function brancherPickerMachine(m) {
+    var sel = { a: null, b: null };
+    picker($("pk"), m, sel, function (s, att) { var g = $("go"); g.hidden = att || !s.a; if (s.a) g.href = "#reserver/" + m.id + "/" + s.a + "/" + s.b; if (!att && s.a) g.scrollIntoView({ behavior: "smooth", block: "nearest" }); });
+  }
+
+  VUES.reserver = function (id, qa, qb) {
     var m = machine(id); if (!m) return go("catalogue");
     var d0 = iso(today()), me = DB.moi, d1v = addD(d0, 1);
     for (var k = 1; k < 90 && !libre(m, d1v, addD(d1v, 4)); k++) d1v = addD(d0, k + 1);
+    var d2v = addD(d1v, 4);
+    if (qa && qb && qb >= qa && qa >= d0 && (m.etat === "longue" || libre(m, qa, qb))) { d1v = qa; d2v = qb; }
     app.innerHTML = '<div class="hd"><a class="back" href="#machine/' + m.id + '">← ' + esc(m.nom) + "</a></div>" +
-      '<h1 class="ph1">Votre offre en direct</h1><p class="lead">Choisissez la durée et la livraison : le prix se calcule tout de suite.</p>' +
-      '<form id="fr"><div class="card"><b>1. Durée</b><div class="row" style="margin-top:8px"><div><label class="l" for="d1">Du</label><input class="f" type="date" id="d1" min="' + d0 + '" value="' + d1v + '" required></div>' +
-      '<div><label class="l" for="d2">Au</label><input class="f" type="date" id="d2" min="' + d0 + '" value="' + addD(d1v, 4) + '" required></div></div>' +
-      '<div class="chips" style="margin-top:0">' + [[1, "1 jour"], [5, "5 jours"], [14, "2 semaines"], [30, "1 mois"]].map(function (x) { return '<button type="button" class="chip" data-du="' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div></div>" +
+      '<h1 class="ph1">Votre offre en direct</h1><p class="lead">Touchez vos dates, choisissez la livraison : le prix se calcule tout de suite.</p>' +
+      '<form id="fr"><input type="hidden" id="d1" value="' + d1v + '"><input type="hidden" id="d2" value="' + d2v + '"><div class="card"><b>1. Vos dates</b><div id="pk" style="margin-top:8px"></div></div>' +
       '<div class="card"><b>2. Livraison</b><div class="chips"><button type="button" class="chip on" data-mo="enlevement">Enlèvement au dépôt d\'Ardon</button><button type="button" class="chip" data-mo="livraison">Livraison sur chantier</button></div>' +
       '<div id="livW" hidden><label class="l" for="zn">Zone</label><select class="f" id="zn">' + DB.zones.map(function (z) { return '<option value="' + z.id + '">' + esc(z.nom) + " · " + chf0(z.prix) + " le trajet</option>"; }).join("") + "</select>" +
       '<label class="l" for="adr">Adresse du chantier</label><input class="f" id="adr" placeholder="Rue, n°, NPA, localité"></div></div>' +
@@ -245,16 +278,17 @@
     app.querySelectorAll("[data-mo]").forEach(function (b) {
       b.onclick = function () { mode = b.dataset.mo; app.querySelectorAll("[data-mo]").forEach(function (x) { x.classList.toggle("on", x === b); }); $("livW").hidden = mode !== "livraison"; $("adr").required = mode === "livraison"; maj(); };
     });
-    app.querySelectorAll("[data-du]").forEach(function (b) { b.onclick = function () { d2.value = addD(d1.value, +b.dataset.du - 1); maj(); }; });
+    var sel = { a: d1v, b: d2v };
+    if (m.etat !== "longue") picker($("pk"), m, sel, function (s, att) { if (s.a) { d1.value = s.a; d2.value = s.b; } $("go").disabled = att || !s.a; maj(); });
+    else $("pk").innerHTML = '<p class="mu">Indiquez vos dates souhaitées dans les remarques : Neuwerth vous proposera une machine équivalente.</p>';
     function maj() {
       if (d2.value < d1.value) d2.value = d1.value;
       d2.min = d1.value;
       var c = calcul(m, d1.value, d2.value, mode, $("zn").value), ok = libre(m, d1.value, d2.value);
-      app.querySelectorAll("[data-du]").forEach(function (b) { b.classList.toggle("on", nbJours(d1.value, d2.value) === +b.dataset.du); });
       $("dv").innerHTML = '<p style="margin:0 0 6px"><b>' + esc(m.nom) + "</b><br>" + fd(d1.value) + (c.jours > 1 ? " → " + fd(d2.value) : "") + "</p>" + lignesPrix(c, m) +
         (ok ? '<p class="pill ok" style="margin-top:8px">Machine libre sur ces dates</p>' : '<p class="note">La machine est déjà réservée sur une partie de ces dates. Envoyez quand même la demande : Neuwerth vous proposera une machine équivalente.</p>');
     }
-    d1.onchange = maj; d2.onchange = maj; $("zn").onchange = maj; maj();
+    $("zn").onchange = maj; maj();
     $("fr").onsubmit = function (e) {
       e.preventDefault();
       var v = function (i) { return $(i).value.trim(); };

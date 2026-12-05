@@ -190,3 +190,10 @@ body{background:#fff}
 .rw-act .row{gap:6px}
 .prog{margin:10px 0 2px;font-size:13px;color:var(--mu)}
 .bar2{height:6px;background:var(--grT);border-radius:3px;overflow:hidden;margin-bottom:5px}.bar2 i{display:block;height:100%;background:var(--ac)}
+.cal.pick .d{border:0;font:inherit;font-size:13px;font-weight:700;padding:7px 0 6px;border-radius:9px;background:var(--okT);color:var(--ok);cursor:pointer;line-height:1.1}
+.cal.pick .d small{display:block;font-size:9px;font-weight:700;text-transform:uppercase;opacity:.8}
+.cal.pick .d.x{background:var(--soft);color:var(--red);text-decoration:line-through;cursor:not-allowed;opacity:.7}
+.cal.pick .d.in{background:#f47a83;color:#fff}
+.cal.pick .d.sel{background:var(--ac);color:#fff}
+.cal.pick .d.p{background:transparent}
+.pick-tx{margin:10px 0 0;font-size:14px}.pick-tx a{color:var(--ac);font-weight:700}
