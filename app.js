@@ -172,14 +172,14 @@
   function ni(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + NI[n] + "</svg>"; }
 
   /* ---------- navigation ---------- */
-  var PRO = { caisse: 1, tableau: 1, demandes: 1, planning: 1, flotte: 1, reglages: 1, stats: 1, resa: 1, aide: 1, ot: 1, mail: 1, atelier: 1, envoyer: 1, appel: 1, transport: 1, reception: 1 }, PARTAGE = { offre: 1, facture: 1 };
+  var PRO = { caisse: 1, louer: 1, tableau: 1, demandes: 1, planning: 1, flotte: 1, reglages: 1, stats: 1, resa: 1, aide: 1, ot: 1, mail: 1, atelier: 1, envoyer: 1, appel: 1, transport: 1, reception: 1 }, PARTAGE = { offre: 1, facture: 1 };
   function renderNav(route) {
     var items = MODE === "pro"
       ? [["caisse", "Machines"], ["tableau", "À faire"], ["planning", "Planning"], ["flotte", "Flotte"], ["reglages", "Réglages"]]
       : [["accueil", "Accueil"], ["demande", "Demander"], ["catalogue", "Machines"], ["mes", "Mes offres"]];
     var nd = DB.reservations.filter(function (r) { return r.statut === "demande"; }).length;
     var ns = DB.reservations.filter(function (r) { return r.statut === "offre" && (r.moi || r.client === DB.moi.client); }).length;
-    var parent = { machine: "catalogue", reserver: "catalogue", offre: MODE === "pro" ? "tableau" : "mes", resa: "planning", aide: "tableau", mail: "tableau", ot: "tableau", atelier: "tableau", transport: "tableau", reception: "tableau", facture: "tableau", envoyer: "tableau", appel: "caisse", stats: "reglages", demandes: "tableau" };
+    var parent = { machine: "catalogue", reserver: "catalogue", offre: MODE === "pro" ? "tableau" : "mes", resa: "planning", aide: "tableau", mail: "tableau", ot: "tableau", atelier: "tableau", transport: "tableau", reception: "tableau", facture: "tableau", envoyer: "tableau", appel: "caisse", louer: "caisse", stats: "reglages", demandes: "tableau" };
     nav.innerHTML = items.map(function (i) {
       var on = route === i[0] || parent[route] === i[0], b = i[0] === "tableau" ? afaire() : i[0] === "mes" ? ns : 0;
       return '<a href="#' + i[0] + '"' + (on ? ' class="on" aria-current="page"' : "") + ">" + ni(i[0]) + i[1] + (b ? "<em>" + b + "</em>" : "") + "</a>";
@@ -808,7 +808,7 @@
         (ms.length ? ms.map(function (m) {
           var e = etatMachine(m), ok = m.etat !== "longue";
           return '<div class="cm"><div class="img fl">' + icone(m.icone) + '</div><div class="cm-tx"><b>' + esc(m.modele.toUpperCase().indexOf(m.marque.toUpperCase()) === 0 ? m.modele : m.marque + " " + m.modele) + '</b><span class="mu">N° ' + esc(m.id) + (m.specs && m.specs["Année"] ? " · " + esc(m.specs["Année"]) : "") + '</span><div class="cm-sp"><span>↕ <b>' + mtr(m.lev) + "</b></span><span>⚖ <b>" + m.cap.toLocaleString("fr-CH") + ' kg</b></span></div><span class="pill ' + e[1] + '">' + e[0] + "</span></div>" +
-            (ok ? '<a class="btn sm" href="#appel/m/' + m.id + '">Louer</a>' : '<span class="mu" style="font-size:12px;max-width:80px;text-align:right">Pas disponible</span>') + "</div>";
+            (ok ? '<a class="btn sm" href="#louer/' + m.id + '">Louer</a>' : '<span class="mu" style="font-size:12px;max-width:80px;text-align:right">Pas disponible</span>') + "</div>";
         }).join("") : '<p class="mu">Aucune machine de location avec ces choix. Touchez « Toutes ».</p>')
         : '<div class="card"><p style="margin:0">Aucune machine de ce type dans la flotte de location pour l\'instant.</p><p class="mu" style="margin:6px 0 0">Vous pouvez quand même noter la demande : elle arrive dans « À faire ».</p></div>') +
       '<a class="btn g" href="#appel/c/' + cid + '" style="margin-top:12px">Demande pour ce type, sans machine précise</a>';
@@ -816,6 +816,67 @@
     app.querySelectorAll("[data-lv]").forEach(function (x) { x.onclick = function () { fLev = x.dataset.lv; VUES.caisse(cid); }; });
     app.querySelectorAll("[data-cp]").forEach(function (x) { x.onclick = function () { fCap = x.dataset.cp; VUES.caisse(cid); }; });
     app.querySelectorAll("[data-tr]").forEach(function (x) { x.onclick = function () { tri = x.dataset.tr; VUES.caisse(cid); }; });
+  };
+
+  /* Location en caisse : machine choisie → dates → client → transport → ticket et offre */
+  VUES.louer = function (mid) {
+    var m = machine(mid); if (!m || m.etat === "longue") return go("caisse");
+    var st = { e: 1, sel: { a: null, b: null }, att: true, cl: null, nouveau: false, mode: "", zid: "", adr: "" };
+    var clients = []; DB.reservations.slice().reverse().forEach(function (r) { if (r.client && !clients.some(function (c) { return c.client === r.client; })) clients.push({ client: r.client, contact: r.contact, tel: r.tel, email: r.email }); });
+    var ETP = ["Dates", "Client", "Transport", "Offre"];
+    function ok(e) { return e === 1 ? st.sel.a && !st.att : e === 2 ? st.cl && st.cl.client && st.cl.tel && st.cl.email : e === 3 ? st.mode === "enlevement" || (st.mode === "livraison" && st.zid && st.adr) : true; }
+    function ticket() {
+      var c = st.sel.a && !st.att ? calcul(m, st.sel.a, st.sel.b, st.mode || "enlevement", st.zid, 0) : null;
+      function l(a, b) { return '<div class="tk-l"><span>' + a + "</span><b>" + b + "</b></div>"; }
+      return '<div class="ticket"><div class="tk-h">Ticket</div>' + l(esc(m.modele), "N° " + esc(m.id)) +
+        l("Dates", st.sel.a && !st.att ? fd(st.sel.a) + " → " + fd(st.sel.b) : "—") +
+        l("Client", st.cl && st.cl.client ? esc(st.cl.client) : "—") +
+        l("Transport", st.mode === "livraison" ? "Livraison" + (st.zid ? " · " + chf0(zone(st.zid).prix * 2) : "") : st.mode === "enlevement" ? "Enlèvement Ardon" : "—") +
+        (c ? '<div class="tk-l tot"><span>Total hors TVA</span><b>' + chf(c.ht) + "</b></div>" : "") + "</div>";
+    }
+    function vue() {
+      var e = st.e, h = '<div class="hd"><a class="back" href="#caisse/' + m.cat + '">← ' + esc(cat(m.cat).nom) + '</a></div>' +
+        '<div class="pick-m on" style="cursor:default;margin-bottom:10px"><div class="img fl">' + icone(m.icone) + '</div><div style="flex:1;text-align:left"><b>' + esc(m.modele) + '</b><span class="mu" style="display:block">N° ' + esc(m.id) + " · " + mtr(m.lev) + " · " + m.cap.toLocaleString("fr-CH") + " kg</span></div></div>" +
+        '<div class="etp">' + ETP.map(function (x, i) { var n = i + 1; return '<button class="' + (n === e ? "on" : n < e ? "fait" : "") + '" data-et="' + n + '"' + (n > e && !(ok(n - 1) && n - 1 <= e) ? " disabled" : "") + "><i>" + (n < e ? "✓" : n) + "</i>" + x + "</button>"; }).join("") + "</div>";
+      if (e === 1) h += '<h1 class="ph1">Quand ?</h1><p class="next">👉 Touchez le premier jour, puis le dernier. Les jours barrés sont déjà pris.</p><div id="pk"></div>';
+      if (e === 2) h += '<h1 class="ph1">Pour qui ?</h1><div class="caisse sm">' + clients.map(function (c, i) { return '<button class="ct cl' + (st.cl && !st.nouveau && st.cl.client === c.client ? " on" : "") + '" data-cl="' + i + '"><b>' + esc(c.client) + "</b><span>" + esc(c.contact || "") + "</span></button>"; }).join("") +
+        '<button class="ct cl nv' + (st.nouveau ? " on" : "") + '" id="nv"><b>+ Nouveau client</b></button></div>' +
+        (st.nouveau ? '<div class="card" style="margin-top:10px"><label class="l" for="cl">Entreprise *</label><input class="f" id="cl" value="' + esc(st.cl.client) + '"><label class="l" for="ct">Contact</label><input class="f" id="ct" value="' + esc(st.cl.contact) + '"><label class="l" for="tl">Téléphone *</label><input class="f" id="tl" type="tel" value="' + esc(st.cl.tel) + '"><label class="l" for="em">E-mail (l\'offre part ici) *</label><input class="f" id="em" type="email" value="' + esc(st.cl.email) + '"></div>' : "");
+      if (e === 3) h += '<h1 class="ph1">Transport ?</h1><div class="caisse sm two"><button class="ct' + (st.mode === "enlevement" ? " on" : "") + '" data-mo="enlevement">' + icone("chel") + "<b>Il vient à Ardon</b><span>Sans transport</span></button>" +
+        '<button class="ct' + (st.mode === "livraison" ? " on" : "") + '" data-mo="livraison">' + icone("camion") + "<b>On livre</b><span>Livraison et reprise</span></button></div>" +
+        (st.mode === "livraison" ? '<label class="l">Région</label><div class="caisse sm">' + DB.zones.map(function (z) { return '<button class="ct cl' + (st.zid === z.id ? " on" : "") + '" data-z="' + z.id + '"><b>' + esc(z.nom) + "</b><span>" + chf0(z.prix * 2) + " aller-retour</span></button>"; }).join("") + "</div>" +
+          '<label class="l" for="adr">Adresse du chantier *</label><input class="f" id="adr" value="' + esc(st.adr) + '" placeholder="Rue, n°, NPA, localité">' : "");
+      if (e === 4) {
+        var c = calcul(m, st.sel.a, st.sel.b, st.mode, st.zid, 0);
+        h += '<h1 class="ph1">L\'offre</h1><div class="card"><b>' + esc(st.cl.client) + '</b><div class="mu">' + esc(st.cl.email) + " · " + esc(st.cl.tel) + '</div><p style="margin:6px 0 0">' + fd(st.sel.a) + " → " + fd(st.sel.b) + " · " + (st.mode === "livraison" ? "livraison : " + esc(st.adr) : "enlèvement à Ardon") + "</p></div>" +
+          '<div class="card">' + lignesPrix(c, m) + "</div>" +
+          '<div class="card"><label class="l" for="ms">Message au client (facultatif)</label><textarea class="f" id="ms" placeholder="Ex. livraison le matin entre 7 h et 9 h."></textarea><p class="mu" style="margin:6px 0 0">Les conditions générales sont jointes automatiquement.</p></div>' +
+          '<button class="btn" id="env">Envoyer l\'offre par e-mail</button>';
+      } else h += '<button class="btn" id="sv"' + (ok(e) ? "" : " disabled") + ">Suivant →</button>";
+      app.innerHTML = h + (e < 4 ? ticket() : "");
+      app.querySelectorAll("[data-et]").forEach(function (b) { b.onclick = function () { st.e = +b.dataset.et; vue(); }; });
+      function maj() { var b = $("sv"); if (b) b.disabled = !ok(e); var t = app.querySelector(".ticket"); if (t) t.outerHTML = ticket(); }
+      if (e === 1) picker($("pk"), m, st.sel, function (s, a) { st.att = a; maj(); if (!a) setTimeout(function () { st.e = 2; vue(); }, 350); });
+      if (e === 2) {
+        app.querySelectorAll("[data-cl]").forEach(function (b) { b.onclick = function () { st.cl = clients[+b.dataset.cl]; st.nouveau = false; st.e = 3; vue(); }; });
+        $("nv").onclick = function () { st.nouveau = true; st.cl = { client: "", contact: "", tel: "", email: "" }; vue(); $("cl").focus(); };
+        ["cl", "ct", "tl", "em"].forEach(function (i) { var x = $(i); if (x) x.oninput = function () { st.cl[{ cl: "client", ct: "contact", tl: "tel", em: "email" }[i]] = x.value.trim(); maj(); }; });
+      }
+      if (e === 3) {
+        app.querySelectorAll("[data-mo]").forEach(function (b) { b.onclick = function () { st.mode = b.dataset.mo; if (st.mode === "enlevement") { st.e = 4; } vue(); }; });
+        app.querySelectorAll("[data-z]").forEach(function (b) { b.onclick = function () { st.zid = b.dataset.z; vue(); $("adr").focus(); }; });
+        if ($("adr")) $("adr").oninput = function () { st.adr = $("adr").value.trim(); maj(); };
+      }
+      if ($("sv")) $("sv").onclick = function () { if (ok(e)) { st.e = e + 1; vue(); } };
+      if ($("env")) $("env").onclick = function () {
+        if (!libre(m, st.sel.a, st.sel.b)) return toast("La machine n'est plus libre sur ces dates");
+        var r = { id: uid(), machine: m.id, souhait: m.id, besoin: { cat: m.cat, tache: TACHE_CAT[m.cat] || "" }, debut: st.sel.a, fin: st.sel.b, client: st.cl.client, contact: st.cl.contact || st.cl.client, tel: st.cl.tel, email: st.cl.email,
+          mode: st.mode, zone: st.mode === "livraison" ? st.zid : "", adresse: st.mode === "livraison" ? st.adr : "", remise: 0, message: $("ms").value.trim(), statut: "offre", offreLe: iso(today()), note: "", cree: iso(today()), appel: true };
+        DB.reservations.push(r); save(); go("mail/offre/" + r.id);
+      };
+      window.scrollTo(0, 0);
+    }
+    vue();
   };
 
   /* Nouvelle demande (téléphone, e-mail, comptoir) : un seul formulaire guidé, puis l'offre */
@@ -864,7 +925,7 @@
   /* Mode d'emploi pour un nouvel utilisateur */
   VUES.aide = function () {
     var E = [
-      ["Choisir la machine", "Un client appelle ou écrit. Dans « Machines », touchez le type demandé, puis la marque si le client en veut une, filtrez par hauteur de levée ou capacité, puis « Louer ». Remplissez les 4 étapes : le client, son besoin, les dates, le transport."],
+      ["Choisir la machine", "Un client appelle ou écrit. Dans « Machines », touchez le type demandé, puis la marque si le client en veut une, filtrez par hauteur de levée ou capacité, puis « Louer ». Touchez les dates, le client, le transport : le ticket se remplit et le prix se calcule. Touchez « Envoyer l'offre par e-mail »."],
       ["Faire l'offre", "L'appli classe les machines libres de la plus adaptée à la moins adaptée. Choisissez-en une, avec ou sans transport : le prix se calcule seul. Touchez « Envoyer l'offre par e-mail »."],
       ["Signature", "Le client signe avec le lien de l'e-mail. S'il est devant vous, ouvrez l'offre et faites-le signer sur l'écran. Dès la signature, l'ordre de travail est créé automatiquement."],
       ["Ordre de travail", "Vérifiez-le (adresse, ce qu'il faut préparer) et envoyez-le à l'atelier par e-mail. L'atelier saisit ensuite la préparation : heures, état, photos."],
