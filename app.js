@@ -197,7 +197,7 @@
   var PRO = { encours: 1, caisse: 1, louer: 1, tableau: 1, demandes: 1, planning: 1, flotte: 1, reglages: 1, stats: 1, resa: 1, aide: 1, ot: 1, mail: 1, atelier: 1, envoyer: 1, appel: 1, transport: 1, reception: 1 }, PARTAGE = { offre: 1, facture: 1 };
   function renderNav(route) {
     var items = MODE === "pro"
-      ? [["caisse", "Louer"], ["encours", "En cours"]]
+      ? [["caisse", "Louer"], ["encours", "En cours"], ["planning", "Planning"]]
       : [["accueil", "Accueil"], ["demande", "Demander"], ["catalogue", "Machines"], ["mes", "Mes offres"]];
     var nd = DB.reservations.filter(function (r) { return r.statut === "demande"; }).length;
     var ns = DB.reservations.filter(function (r) { return r.statut === "offre" && (r.moi || r.client === DB.moi.client); }).length;
@@ -644,14 +644,18 @@
   };
 
   var plDebut = null;
+  var plCat = "";
   VUES.planning = function () {
     if (!plDebut) plDebut = addD(iso(today()), -2);
     var N = 21, jours = [], t = iso(today());
     for (var i = 0; i < N; i++) jours.push(addD(plDebut, i));
     var head = '<tr><th></th>' + jours.map(function (j) { var x = new Date(j + "T00:00:00"), we = x.getDay() % 6 === 0; return '<th class="' + (we ? "we " : "") + (j === t ? "td" : "") + '">' + JS[x.getDay()].slice(0, 2) + "<br>" + x.getDate() + "</th>"; }).join("") + "</tr>";
-    var rows = DB.machines.map(function (m) {
+    var fin = jours[N - 1], resv = DB.machines.filter(function (m) { return DB.reservations.some(function (r) { return r.machine === m.id && ACTIFS[r.statut] && r.debut <= fin && r.fin >= plDebut; }); });
+    var liste = plCat ? DB.machines.filter(function (m) { return m.cat === plCat; }) : resv;
+    var cats = DB.categories.filter(function (c) { return DB.machines.some(function (m) { return m.cat === c.id; }); });
+    var rows = liste.map(function (m) {
       var cells = "", k = 0, e = etatMachine(m);
-      if (m.etat === "longue") cells = '<td class="b lg2" colspan="' + N + '">location longue durée</td>';
+      if (m.etat === "longue") cells = '<td class="b lg2" colspan="' + N + '">en location</td>';
       else while (k < N) {
         var j = jours[k], r = occupe(m.id, j), we = new Date(j + "T00:00:00").getDay() % 6 === 0;
         if (r) {
@@ -663,14 +667,16 @@
       }
       return '<tr><td class="nm" title="' + esc(m.nom) + '"><span class="dot ' + e[1] + '"></span>' + esc(m.modele) + " · " + esc(m.id) + "</td>" + cells + "</tr>";
     }).join("");
-    app.innerHTML = '<h1 class="ph1">Planning</h1><p class="lead">Réservations jour par jour, machine par machine. Touchez une réservation pour l\'ouvrir.</p>' +
+    app.innerHTML = '<h1 class="ph1">Planning</h1>' +
+      '<div class="mqs"><button class="mq' + (plCat ? "" : " on") + '" data-pc="">Réservées<span>' + resv.length + " machine" + (resv.length > 1 ? "s" : "") + "</span></button>" + cats.map(function (c) { return '<button class="mq' + (plCat === c.id ? " on" : "") + '" data-pc="' + c.id + '">' + esc(c.nom) + "</button>"; }).join("") + "</div>" +
       '<div class="row" style="margin-bottom:8px"><button class="btn g sm" id="pv">← 1 semaine</button><button class="btn g sm" id="pt">Aujourd\'hui</button><button class="btn g sm" id="pn">1 semaine →</button></div>' +
-      '<div class="pl"><table><thead>' + head + "</thead><tbody>" + rows + "</tbody></table></div>" +
-      '<div class="lg"><span><i style="background:var(--ac)"></i>En location</span><span><i style="background:#6b46c1"></i>Signée / préparation</span><span><i style="background:#2b6cb0"></i>Offre envoyée</span><span><i style="background:var(--or)"></i>Demande</span><span><i style="background:#8a96a0"></i>Location longue</span></div>' +
+      (rows ? '<div class="pl"><table><thead>' + head + "</thead><tbody>" + rows + "</tbody></table></div>" : '<div class="card"><p style="margin:0">Aucune réservation sur ces 3 semaines.</p><p class="mu" style="margin:6px 0 0">Touchez un type de machine pour voir ses machines, ou louez-en une dans « Louer ».</p></div>') +
+      '<div class="lg"><span><i style="background:var(--ac)"></i>En location</span><span><i style="background:#6b46c1"></i>Signée / préparation</span><span><i style="background:#2b6cb0"></i>Offre envoyée</span><span><i style="background:var(--or)"></i>Demande</span><span><i style="background:#8a96a0"></i>En location (admin)</span></div>' +
       '<div class="lg"><span><span class="dot ok"></span>Prêt</span><span><span class="dot bl"></span>En check</span><span><span class="dot or"></span>En location</span></div>';
     $("pv").onclick = function () { plDebut = addD(plDebut, -7); VUES.planning(); };
     $("pn").onclick = function () { plDebut = addD(plDebut, 7); VUES.planning(); };
     $("pt").onclick = function () { plDebut = null; VUES.planning(); };
+    app.querySelectorAll("[data-pc]").forEach(function (b) { b.onclick = function () { plCat = b.dataset.pc; VUES.planning(); }; });
   };
 
   VUES.resa = function (id) {
