@@ -1,7 +1,8 @@
 /* Neuwerth Location · démo. Couleurs provisoires : à remplacer par la charte Neuwerth (variables ci-dessous). */
-:root{--bg:#f2f4f6;--card:#fff;--tx:#1b2228;--mu:#5f6b75;--ac:#c8102e;--acx:#fff;--bd:#dde2e7;--ok:#1f8a4c;--or:#d97a00;--red:#c8102e;
---dark:#1f2a33;--yel:#f5b800;--soft:#fbe9ec;--okT:#e3f4ea;--orT:#fdf0dc;--grT:#eceff2;
---fd:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;--fb:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+/* Couleurs reprises de neuwerth.ch : rouge, noir, gris clair. */
+:root{--bg:#fff;--card:#fff;--tx:#1d1d1b;--mu:#5f6368;--ac:#e30613;--acx:#fff;--bd:#dde2e7;--ok:#1f8a4c;--or:#d97a00;--red:#e30613;
+--dark:#1d1d1b;--yel:#e30613;--tile:#ededed;--soft:#fbe9ec;--okT:#e3f4ea;--orT:#fdf0dc;--grT:#eceff2;
+--fd:"Oswald","Arial Narrow",Impact,sans-serif;--fb:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 *{box-sizing:border-box}
 html{-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 var(--fb);max-width:680px;margin-inline:auto;padding:0 16px calc(90px + env(safe-area-inset-bottom,0px))}
@@ -103,7 +104,7 @@ canvas.sig{width:100%;height:140px;border:1px dashed var(--bd);border-radius:12p
 
 /* barres stats */
 .bar{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:14px}
-.bar span:first-child{width:110px;flex:none}
+.bar span:first-child{width:130px;flex:none;font-size:13px;line-height:1.2}
 .bar .tr{flex:1;height:12px;background:var(--grT);border-radius:6px;overflow:hidden}
 .bar .tr i{display:block;height:100%;background:var(--ac);border-radius:6px}
 .bar b{width:44px;text-align:right}
@@ -114,3 +115,29 @@ canvas.sig{width:100%;height:140px;border:1px dashed var(--bd);border-radius:12p
 #nav a svg{width:24px;height:24px}
 #nav a.on{color:var(--ac)}
 #nav a em{position:absolute;top:0;right:calc(50% - 22px);background:var(--ac);color:#fff;font-style:normal;font-size:10px;border-radius:9px;padding:0 5px;min-width:16px;text-align:center}
+
+/* ---- style Neuwerth ---- */
+.logo{font-family:var(--fd);font-weight:700;letter-spacing:1px}
+.logo b{color:#fff;background:var(--ac);padding:0 5px;margin-left:2px}
+.ph1,.h2,.hero h1,.kpi{font-family:var(--fd);text-transform:uppercase;font-weight:700;letter-spacing:.2px}
+.h2.rule{text-align:center;font-size:26px;line-height:1.1;margin:22px 0 14px}
+.h2.rule::after{content:"";display:block;width:90px;height:4px;background:var(--ac);margin:10px auto 0}
+.btn{font-family:var(--fd);text-transform:uppercase;letter-spacing:.5px;font-weight:600;border-radius:10px}
+.btn.g{border-color:var(--tx);color:var(--tx)}
+.hero{background:var(--dark)}
+.hero::after{border-color:var(--ac);opacity:.5}
+.ctile{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;background:var(--tile);border:0;padding:16px 10px 14px}
+.ctile svg{width:96px;height:84px;color:var(--dark)}
+.ctile b{font-family:var(--fd);text-transform:uppercase;font-size:16px;line-height:1.15;min-height:37px;display:flex;align-items:center}
+.ctile span{font-size:12px;color:var(--mu)}
+.ctile em{font-style:normal;font-family:var(--fd);text-transform:uppercase;font-size:13px;font-weight:600;background:var(--ac);color:#fff;border-radius:8px;padding:5px 12px;margin-top:6px}
+.mc .img,.big{background:var(--tile)}
+.mc .img svg{width:64px;height:56px}
+.big svg{width:180px;height:158px}
+.card,.tile,.mc{border-color:#e2e2e2}
+.tile{background:var(--tile);border:0}
+.chip.on{background:var(--ac);border-color:var(--ac)}
+body{background:#fff}
+.hero h1{font-size:28px;line-height:1.18}
+.hero p{position:relative;z-index:1}
+.hero::after{opacity:.3}

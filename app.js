@@ -3,7 +3,7 @@
    Données fictives, gardées dans le navigateur (localStorage). Aucune donnée n'est envoyée. */
 (function () {
   "use strict";
-  var KEY = "nw-demo-v1", MKEY = "nw-mode", TVA = 0.081, FRAIS_LIVRAISON = 120;
+  var KEY = "nw-demo-v2", MKEY = "nw-mode", TVA = 0.081, FRAIS_LIVRAISON = 120;
   var DB = load(), MODE = localStorage.getItem(MKEY) || "client";
   var app = document.getElementById("app"), nav = document.getElementById("nav");
   var catFiltre = "", siteFiltre = "", recherche = "";
@@ -49,18 +49,19 @@
   function pill(st) { var s = STATUTS[st] || [st, ""]; return '<span class="pill ' + s[1] + '">' + s[0] + "</span>"; }
 
   /* ---------- icônes ---------- */
+  /* Pictogrammes noir et rouge, dans l'esprit de neuwerth.ch (dessinés pour la démo). */
+  var K = 'fill="currentColor"', R = 'fill="var(--ac)"', SK = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"', SR = 'fill="none" stroke="var(--ac)" stroke-linecap="round"';
+  function roue(x, y, r) { return '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" ' + K + '/><circle cx="' + x + '" cy="' + y + '" r="' + (r * .4) + '" fill="#fff"/>'; }
   var IC = {
-    chariot: '<path d="M6 44V14h14l8 16v14"/><path d="M6 30h22"/><path d="M40 6v38M40 40h14"/><path d="M28 24h12"/><circle cx="12" cy="48" r="5"/><circle cx="28" cy="48" r="5"/>',
-    transpal: '<path d="M14 8v26"/><path d="M8 8h12"/><path d="M14 34h40v8H14z"/><circle cx="18" cy="48" r="4"/><circle cx="48" cy="48" r="3"/>',
-    gerbeur: '<path d="M10 46V10h10v36"/><path d="M26 6v40M26 40h26"/><path d="M20 20h6"/><circle cx="15" cy="50" r="4"/><circle cx="46" cy="50" r="3"/>',
-    ciseau: '<rect x="8" y="10" width="48" height="6" rx="1"/><path d="M14 16l36 20M50 16L14 36"/><rect x="10" y="36" width="44" height="8" rx="2"/><circle cx="18" cy="50" r="4"/><circle cx="46" cy="50" r="4"/>',
-    araignee: '<rect x="22" y="36" width="20" height="8" rx="2"/><path d="M22 40L8 54M42 40l14 14M24 44l-8 10M40 44l8 10"/><path d="M32 36L40 14"/><rect x="38" y="6" width="16" height="8" rx="1"/>',
-    mat: '<rect x="18" y="6" width="22" height="8" rx="1"/><path d="M28 14v26M24 14v26M32 14v26"/><rect x="14" y="40" width="32" height="8" rx="2"/><circle cx="20" cy="52" r="3"/><circle cx="40" cy="52" r="3"/>',
-    balayeuse: '<path d="M10 40V24l8-10h18l6 10h8v16z"/><path d="M22 14v10h14"/><circle cx="18" cy="44" r="5"/><circle cx="44" cy="44" r="5"/><path d="M4 52h20"/>',
-    laveuse: '<rect x="14" y="22" width="30" height="20" rx="3"/><path d="M44 26l10-18"/><path d="M50 8h8"/><path d="M10 48h40"/><circle cx="20" cy="46" r="3"/>',
-    barriere: '<path d="M8 52V14M56 52V14"/><path d="M8 18h48v12H8z"/><path d="M16 18l-8 12M28 18l-8 12M40 18l-8 12M52 18l-8 12"/><path d="M4 52h12M48 52h12"/>'
+    chel: '<path d="M18 28l4-16h12l4 16" ' + SK + ' stroke-width="2.5"/><path d="M6 28q0-4 4-4h8v4h26v14H6z" ' + K + '/><rect x="24" y="20" width="6" height="8" ' + K + '/><rect x="12" y="32" width="12" height="3" rx="1" ' + R + '/><rect x="45" y="6" width="4" height="38" ' + K + '/><rect x="49" y="40" width="13" height="3" ' + K + '/>' + roue(14, 46, 6) + roue(36, 46, 6),
+    tele: '<path d="M8 36h40l4 8H6z" ' + K + '/><path d="M30 22h9l3 14H30z" ' + SK + ' stroke-width="2.5"/><path d="M14 34L28 21" ' + SR + ' stroke-width="7"/><path d="M28 21L47 5" ' + SK + ' stroke-width="5"/><path d="M47 5h8v4" ' + SK + ' stroke-width="2.5"/>' + roue(15, 46, 7) + roue(43, 46, 7),
+    cis: '<path d="M12 7V2h40v5" ' + SK + ' stroke-width="2.5"/><rect x="12" y="7" width="40" height="6" ' + K + '/><path d="M18 13l28 9-28 9 28 9" ' + SK + ' stroke-width="3.5"/><path d="M46 13L18 22l28 9-28 9" ' + SK + ' stroke-width="3.5"/><rect x="10" y="40" width="44" height="6" rx="1" ' + K + '/><circle cx="17" cy="49" r="4" ' + R + '/><circle cx="47" cy="49" r="4" ' + R + '/>',
+    mat: '<path d="M20 4h24v11H20zM20 9h24M32 4v11" ' + SK + ' stroke-width="2"/><rect x="18" y="15" width="28" height="3" ' + K + '/><rect x="30" y="18" width="4" height="11" ' + R + '/><rect x="30" y="29" width="4" height="12" ' + K + '/><rect x="17" y="41" width="30" height="7" rx="2" ' + K + '/><rect x="27" y="43" width="10" height="2" ' + R + '/><circle cx="22" cy="51" r="3" ' + K + '/><circle cx="42" cy="51" r="3" ' + K + '/>',
+    depo: '<path d="M6 3h14v9H6z" ' + SK + ' stroke-width="2.5"/><path d="M20 10L40 16" ' + SK + ' stroke-width="4"/><path d="M40 16L28 28" ' + SR + ' stroke-width="5"/><path d="M28 28L36 38" ' + SK + ' stroke-width="4"/><rect x="29" y="35" width="14" height="6" ' + K + '/><rect x="20" y="41" width="32" height="6" rx="2" ' + K + '/>' + roue(25, 50, 4) + roue(47, 50, 4),
+    camion: '<path d="M4 42V31l4-8h11v19" ' + SK + ' stroke-width="3"/><path d="M8 25h8v6H6z" ' + K + '/><rect x="4" y="39" width="56" height="4" ' + K + '/><path d="M24 39l5-11" ' + SR + ' stroke-width="5"/><path d="M29 28L54 11" ' + SK + ' stroke-width="4"/><rect x="52" y="3" width="9" height="9" ' + K + '/>' + roue(12, 47, 5) + roue(40, 47, 5) + roue(51, 47, 5),
+    vent: '<path d="M6 34h32q7 0 9 6v4H6z" ' + K + '/><path d="M14 34V18h20l10 6" ' + SK + ' stroke-width="4"/><path d="M8 32L4 24h6" ' + SK + ' stroke-width="2.5"/><rect x="47" y="14" width="3" height="28" ' + K + '/><circle cx="55" cy="21" r="5" ' + R + '/><circle cx="55" cy="34" r="5" ' + R + '/>' + roue(14, 47, 5) + roue(38, 47, 5)
   };
-  function icone(n) { return '<svg viewBox="0 0 64 60" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IC[n] || IC.chariot) + "</svg>"; }
+  function icone(n) { return '<svg viewBox="0 0 64 56" aria-hidden="true">' + (IC[n] || IC.chel) + "</svg>"; }
   var NI = {
     accueil: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
     catalogue: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
@@ -112,13 +113,12 @@
   VUES.accueil = function () {
     var cats = DB.categories.map(function (c) {
       var n = DB.machines.filter(function (m) { return m.cat === c.id; }).length;
-      var ic = DB.machines.filter(function (m) { return m.cat === c.id; })[0];
-      return '<button class="tile" data-cat="' + c.id + '"><span class="ic">' + icone(ic ? ic.icone : "chariot") + "</span><b>" + esc(c.nom) + "</b><span>" + esc(c.desc) + " · " + n + " machine" + (n > 1 ? "s" : "") + "</span></button>";
+      return '<button class="ctile" data-cat="' + c.id + '">' + icone(c.id) + "<b>" + esc(c.nom) + "</b><span>" + n + " machine" + (n > 1 ? "s" : "") + '</span><em>Voir les machines</em></button>';
     }).join("");
     app.innerHTML =
-      '<section class="hero"><h1>Louez le bon engin, livré sur votre chantier.</h1><p>Chariots élévateurs, nacelles et matériel de manutention, depuis Ardon et Genève.</p>' +
+      '<section class="hero"><h1>Location de chariots élévateurs et de nacelles</h1><p>Réservez en ligne, livré sur votre chantier depuis Ardon ou Genève.</p>' +
       '<form class="search" id="srch"><input id="q" placeholder="Chariot, nacelle 12 m…" aria-label="Rechercher une machine"><button class="btn sm">Chercher</button></form></section>' +
-      '<h2 class="h2">Par catégorie</h2><div class="grid">' + cats + "</div>" +
+      '<h2 class="h2 rule">Nos machines disponibles à la location</h2><div class="grid">' + cats + "</div>" +
       '<h2 class="h2">Disponibles cette semaine</h2>' +
       DB.machines.filter(function (m) { return libre(m, iso(today()), addD(iso(today()), 6)); }).slice(0, 4).map(carteMachine).join("") +
       '<div class="card"><b>Comment ça marche</b><ol class="mu" style="margin:6px 0 0;padding-left:20px"><li>Choisissez une machine et vos dates.</li><li>Envoyez la demande : Neuwerth confirme en général dans la journée.</li><li>Livraison sur chantier ou enlèvement au dépôt, avec état des lieux signé au départ et au retour.</li></ol></div>' +
@@ -164,7 +164,7 @@
       '<p class="mu" style="margin:10px 0 0;text-align:center">Prix hors TVA · caution ' + chf(m.caution) + (m.permis ? " · <b>" + esc(m.permis) + " requis</b>" : "") + "</p></div>" +
       '<div class="card"><b>Caractéristiques</b><dl class="spec" style="margin:8px 0 0">' + sp + "</dl></div>" +
       '<div class="card"><b>Disponibilités sur 4 semaines</b><p class="mu" style="margin:2px 0 8px">Vert : libre · rouge : déjà réservé</p>' + calendrier(m, 28) + "</div>" +
-      (m.etat === "maintenance" ? '<p class="note">Cette machine est en entretien. Elle sera de nouveau disponible très bientôt.</p>' : '<a class="btn" href="#reserver/' + m.id + '">Demander une réservation</a>');
+      (m.etat === "maintenance" ? '<p class="note">Cette machine est en entretien. Elle sera de nouveau disponible très bientôt.</p>' : '<a class="btn" href="#reserver/' + m.id + '">Demander un devis</a>');
   };
 
   VUES.reserver = function (id) {
@@ -172,7 +172,7 @@
     var d0 = iso(today()), me = DB.moi, d1v = addD(d0, 1);
     for (var k = 1; k < 60 && !libre(m, d1v, d1v); k++) d1v = addD(d0, k + 1);
     app.innerHTML = '<div class="hd"><a class="back" href="#machine/' + m.id + '">← ' + esc(m.nom) + "</a></div>" +
-      '<h1 class="ph1">Demande de réservation</h1><p class="lead">Neuwerth vérifie la disponibilité et vous confirme par téléphone ou e-mail.</p>' +
+      '<h1 class="ph1">Demander un devis</h1><p class="lead">Neuwerth vérifie la disponibilité et vous confirme par téléphone ou e-mail.</p>' +
       '<form id="fr"><div class="card"><div class="row"><div><label class="l" for="d1">Du</label><input class="f" type="date" id="d1" min="' + d0 + '" value="' + d1v + '" required></div>' +
       '<div><label class="l" for="d2">Au</label><input class="f" type="date" id="d2" min="' + d0 + '" value="' + d1v + '" required></div></div>' +
       '<label class="l">Transport</label><div class="chips" style="margin-top:0"><button type="button" class="chip on" data-mo="enlevement">Enlèvement à ' + esc(m.site) + '</button><button type="button" class="chip" data-mo="livraison">Livraison sur chantier</button></div>' +
