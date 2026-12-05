@@ -14,7 +14,7 @@
   /* ---------- données ---------- */
   /* Démo vide : aucune réservation, toutes les machines prêtes (sauf location longue). « Exemples » recharge des locations fictives. */
   function vide() { var x = NW_SEED(); x.reservations = []; x.edl = []; x.moi = { client: "", contact: "", tel: "", email: "" }; x.machines.forEach(function (m) { if (m.etat !== "longue") m.etat = "pret"; }); return x; }
-  function load() { try { var x = JSON.parse(localStorage.getItem(KEY)); if (x && x.machines) { x.categories = NW_SEED().categories; return x; } } catch (e) {} return vide(); }
+  function load() { try { var x = JSON.parse(localStorage.getItem(KEY)); if (x && x.machines) { var sd = NW_SEED(); x.categories = sd.categories; sd.machines.forEach(function (m) { if (!x.machines.some(function (y) { return y.id === m.id; })) x.machines.push(m); }); return x; } } catch (e) {} return vide(); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) { toast("Mémoire du navigateur pleine : fichier ou photos non gardés"); } }
   function reset(ex) { DB = ex ? NW_SEED() : vide(); save(); toast(ex ? "Exemples chargés" : "Démo remise à zéro"); go("caisse"); }
   function machine(id) { return DB.machines.filter(function (m) { return m.id === id; })[0]; }
@@ -775,7 +775,7 @@
   var LEV = [["0-3000", "jusqu'à 3 m"], ["3000-5000", "3 à 5 m"], ["5000-8000", "5 à 8 m"], ["8000-99999", "plus de 8 m"]];
   var CAP = [["0-1000", "jusqu'à 1 t"], ["1000-2000", "1 à 2 t"], ["2000-3500", "2 à 3,5 t"], ["3500-99999", "plus de 3,5 t"]];
   function dans(v, f) { if (!f) return true; var p = f.split("-"); return v > +p[0] && v <= +p[1]; }
-  function mtr(mm) { return (mm / 1000).toLocaleString("fr-CH", { maximumFractionDigits: 1 }) + " m"; }
+  function mtr(mm) { if (!mm) return "? m"; return (mm / 1000).toLocaleString("fr-CH", { maximumFractionDigits: 1 }) + " m"; }
   VUES.caisse = function (cid) {
     if (!cid) {
       app.innerHTML = '<h1 class="ph1">Quelle machine ?</h1><p class="next">👉 Touchez le type de machine que le client demande.</p><div class="caisse">' +
