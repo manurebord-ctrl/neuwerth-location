@@ -9,16 +9,17 @@ Elle reprend l'« Espace loueur » de NautiConnect, adapté au matériel de manu
 Étape suivante : une page d'export (par ex. `location.json`) sur admin.neuwerth.ch, que l'appli lira à la place de `data.js`.
 Le bouton « Réinitialiser » remet la démo à zéro.
 
-## Parcours de location
-1. **Demande d'offre du client** : son besoin (type de machine, charge, hauteur, intérieur ou extérieur), la durée en touchant le calendrier, livraison ou enlèvement à Ardon. Pas besoin de choisir une machine précise.
-2. **Offre de Neuwerth** : l'appli propose les machines libres sur ces dates qui conviennent au besoin. On en choisit une, avec ou sans transport, le prix se calcule.
-3. **E-mail au client** avec le lien pour lire l'offre et les conditions générales, et la **signer en ligne**.
-4. **Ordre de travail** généré à partir de la demande signée (adresse de livraison, ce qu'il faut préparer) et **envoyé par e-mail à l'atelier** (adresse dans Réglages).
-5. Préparation atelier, transport aller, réception signée, fin de location, reprise, check de retour, facture finale.
+## Version loueur (pour un novice)
+Seule la partie Neuwerth est affichée. Le bouton **? Aide** en haut ouvre le mode d'emploi pas à pas (imprimable).
 
+1. **+ Nouvelle demande** quand un client appelle : un formulaire guidé en 4 étapes (client, besoin, dates en touchant le calendrier, livraison ou enlèvement à Ardon).
+2. **Faire l'offre** : l'appli classe les machines libres sur ces dates selon le besoin. On en choisit une, avec ou sans transport, le prix se calcule.
+3. **Envoyer l'offre par e-mail** : le client la signe par le lien, ou sur place sur l'écran.
+4. À la signature, l'**ordre de travail** est créé tout seul (adresse de livraison, ce qu'il faut préparer). Un bouton l'envoie à l'adresse de l'atelier (Réglages).
+5. Ensuite : préparation atelier, transport, réception signée, fin, reprise, check de retour, facture finale.
+
+Chaque location affiche « 👉 Que faire maintenant ? » avec le bouton de l'étape suivante.
 Les e-mails sont préparés dans la messagerie (lien mailto) : la démo n'a pas de serveur pour les envoyer seule.
-
-Vue Neuwerth : tableau « À faire », planning, flotte (Prêt / En check / En location, machine proposée ou non, tarifs), réglages (CG, zones de livraison), statistiques et export CSV.
 
 ## Fichiers
 - `index.html`, `app.css`, `app.js` : l'appli (HTML, CSS et JavaScript, sans dépendance).

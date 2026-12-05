@@ -207,3 +207,8 @@ body{background:#fff}
 .mail .mb{padding:12px;background:#fafafa;line-height:1.5}
 a.ctile{color:inherit}
 .reco{margin-top:12px;border-top:1px solid var(--bd);padding-top:12px}
+/* ---- version loueur, guidée ---- */
+.aide-btn{margin-left:auto;background:#fff;color:var(--dark);font-weight:700;font-size:13px;border-radius:20px;padding:6px 12px}
+.next{background:#fff5f5;border-left:4px solid var(--ac);border-radius:10px;padding:10px 12px;font-size:15px;margin:0 0 12px}
+.step{display:flex;gap:12px;align-items:flex-start}
+.step .num{flex:none;width:30px;height:30px;border-radius:50%;background:var(--ac);color:#fff;font-family:var(--fd);font-weight:700;display:grid;place-items:center}

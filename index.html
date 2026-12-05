@@ -11,20 +11,17 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=10">
+<link rel="stylesheet" href="app.css?v=11">
 </head>
 <body>
 <header class="top">
-  <a href="#accueil" class="logo">NEUWERTH<b>LOCATION</b><small>Démo</small></a>
-  <div class="mode" role="group" aria-label="Changer de vue">
-    <button type="button" data-mode="client">Client</button>
-    <button type="button" data-mode="pro">Neuwerth</button>
-  </div>
+  <a href="#tableau" class="logo">NEUWERTH<b>LOCATION</b><small>Gestion des locations · démo</small></a>
+  <a class="aide-btn" href="#aide">? Aide</a>
 </header>
 <main id="app"></main>
 <nav id="nav"></nav>
-<script src="data.js?v=10"></script>
-<script src="app.js?v=10"></script>
+<script src="data.js?v=11"></script>
+<script src="app.js?v=11"></script>
 <script>if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(function(r){r.update();}).catch(function(){});var had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener("controllerchange",function(){if(had)location.reload();});}</script>
 </body>
 </html>
