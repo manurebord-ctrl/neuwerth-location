@@ -3,17 +3,18 @@ window.NW_SEED = function () {
   function d(n) { var x = new Date(); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); }
   return {
     sites: ["Ardon", "Genève"],
-    /* Types de machines de l'écran « caisse », dans l'ordre des tuiles */
+    /* Types de machines de l'écran « caisse », dans l'ordre des tuiles.
+       marques : marques du menu de admin.neuwerth.ch vendues pour ce type (à compléter). Les marques des machines de la flotte s'ajoutent seules. */
     categories: [
-      { id: "chel", nom: "Élévateur à contrepoids", icone: "chel", desc: "Intérieur et extérieur" },
-      { id: "verre", nom: "Robot à verre", icone: "vent", desc: "Pose de vitrages à ventouses" },
-      { id: "grue", nom: "Mini-grue", icone: "grue", desc: "Grue araignée sur chenilles" },
-      { id: "nac", nom: "Nacelle élévatrice", icone: "cis", desc: "Travaux en hauteur" },
-      { id: "retr", nom: "Rétractable", icone: "retr", desc: "Allées étroites, grande levée" },
-      { id: "lat", nom: "Latérale", icone: "lat", desc: "Charges longues" },
-      { id: "gerb", nom: "Gerbeur électrique", icone: "gerb", desc: "Gerbeur à longerons" },
-      { id: "tpe", nom: "Transpalette électrique", icone: "tpe", desc: "Déplacer des palettes au sol" },
-      { id: "tpm", nom: "Transpalette manuelle", icone: "tpm", desc: "Petits déplacements" }
+      { id: "chel", marques: ["ATLET", "Hangcha", "Nissan"], nom: "Élévateur à contrepoids", icone: "chel", desc: "Intérieur et extérieur" },
+      { id: "verre", marques: ["Smartlift"], nom: "Robot à verre", icone: "vent", desc: "Pose de vitrages à ventouses" },
+      { id: "grue", marques: [], nom: "Mini-grue", icone: "grue", desc: "Grue araignée sur chenilles" },
+      { id: "nac", marques: ["Neslift", "Hangcha"], nom: "Nacelle élévatrice", icone: "cis", desc: "Travaux en hauteur" },
+      { id: "retr", marques: ["ATLET", "Hangcha", "Nissan"], nom: "Rétractable", icone: "retr", desc: "Allées étroites, grande levée" },
+      { id: "lat", marques: ["Bulmor"], nom: "Latérale", icone: "lat", desc: "Charges longues" },
+      { id: "gerb", marques: ["Neslift", "ATLET"], nom: "Gerbeur électrique", icone: "gerb", desc: "Gerbeur à longerons" },
+      { id: "tpe", marques: ["Neslift", "ATLET"], nom: "Transpalette électrique", icone: "tpe", desc: "Déplacer des palettes au sol" },
+      { id: "tpm", marques: ["Neslift"], nom: "Transpalette manuelle", icone: "tpm", desc: "Petits déplacements" }
     ],
     /* Flotte de location reprise de admin.neuwerth.ch (statut « location » ou « locationlongue »).
        Seulement le n° interne, la marque, le modèle et les caractéristiques : ni client, ni prix, ni n° de série. */

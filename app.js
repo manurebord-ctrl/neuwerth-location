@@ -771,7 +771,7 @@
   };
 
   /* Écran « caisse » : une grande tuile par type de machine, puis filtres levée et capacité */
-  var fLev = "", fCap = "", tri = "lev", dCat = "";
+  var fLev = "", fCap = "", fMq = "", tri = "lev", dCat = "";
   var LEV = [["0-3000", "jusqu'à 3 m"], ["3000-5000", "3 à 5 m"], ["5000-8000", "5 à 8 m"], ["8000-99999", "plus de 8 m"]];
   var CAP = [["0-1000", "jusqu'à 1 t"], ["1000-2000", "1 à 2 t"], ["2000-3500", "2 à 3,5 t"], ["3500-99999", "plus de 3,5 t"]];
   function dans(v, f) { if (!f) return true; var p = f.split("-"); return v > +p[0] && v <= +p[1]; }
@@ -786,26 +786,33 @@
       return;
     }
     var c = cat(cid); if (!c.id) return go("caisse");
-    if (dCat !== cid) { fLev = fCap = ""; dCat = cid; }
+    if (dCat !== cid) { fLev = fCap = fMq = ""; dCat = cid; }
     var tout = DB.machines.filter(function (m) { return m.cat === cid; });
-    var ms = tout.filter(function (m) { return dans(m.lev, fLev) && dans(m.cap, fCap); })
+    var mq = (c.marques || []).slice(); tout.forEach(function (m) { if (!mq.some(function (x) { return x.toUpperCase() === m.marque.toUpperCase(); })) mq.push(m.marque); });
+    function deMq(m, q) { return !q || m.marque.toUpperCase() === q.toUpperCase(); }
+    var ms = tout.filter(function (m) { return deMq(m, fMq) && dans(m.lev, fLev) && dans(m.cap, fCap); })
       .sort(function (x, y) { return tri === "cap" ? x.cap - y.cap || x.lev - y.lev : x.lev - y.lev || x.cap - y.cap; });
     function chips(L, f, attr) {
       return '<div class="chips" style="margin-top:4px"><button class="chip' + (f ? "" : " on") + '" ' + attr + '="">Toutes</button>' + L.map(function (x) {
-        var n = tout.filter(function (m) { return dans(attr === "data-lv" ? m.lev : m.cap, x[0]); }).length;
+        var n = tout.filter(function (m) { return deMq(m, fMq) && dans(attr === "data-lv" ? m.lev : m.cap, x[0]); }).length;
         return '<button class="chip' + (f === x[0] ? " on" : "") + '" ' + attr + '="' + x[0] + '"' + (n ? "" : " disabled") + ">" + x[1] + (n ? " · " + n : "") + "</button>";
       }).join("") + "</div>";
     }
     app.innerHTML = '<div class="hd"><a class="back" href="#caisse">← Tous les types</a></div><div class="ct-hd">' + icone(c.icone) + '<div><h1 class="ph1" style="margin:0">' + esc(c.nom) + '</h1><span class="mu">' + esc(c.desc || "") + "</span></div></div>" +
+      (mq.length ? '<label class="l">Marque</label><div class="mqs"><button class="mq' + (fMq ? "" : " on") + '" data-mq="">Toutes<span>' + tout.length + "</span></button>" + mq.map(function (q) {
+        var n = tout.filter(function (m) { return deMq(m, q); }).length;
+        return '<button class="mq' + (fMq === q ? " on" : "") + (n ? "" : " zero") + '" data-mq="' + esc(q) + '">' + esc(q) + "<span>" + (n ? n + " machine" + (n > 1 ? "s" : "") : "aucune") + "</span></button>";
+      }).join("") + "</div>" : "") +
       (tout.length ? '<div class="card"><label class="l">Hauteur de levée</label>' + chips(LEV, fLev, "data-lv") + '<label class="l">Capacité</label>' + chips(CAP, fCap, "data-cp") +
         '<label class="l">Classer par</label><div class="chips" style="margin-top:4px"><button class="chip' + (tri === "lev" ? " on" : "") + '" data-tr="lev">Hauteur de levée</button><button class="chip' + (tri === "cap" ? " on" : "") + '" data-tr="cap">Capacité</button></div></div>' +
         (ms.length ? ms.map(function (m) {
           var e = etatMachine(m), ok = m.etat !== "longue";
           return '<div class="cm"><div class="img fl">' + icone(m.icone) + '</div><div class="cm-tx"><b>' + esc(m.marque + " " + m.modele) + '</b><span class="mu">N° ' + esc(m.id) + (m.specs && m.specs["Année"] ? " · " + esc(m.specs["Année"]) : "") + '</span><div class="cm-sp"><span>↕ <b>' + mtr(m.lev) + "</b></span><span>⚖ <b>" + m.cap.toLocaleString("fr-CH") + ' kg</b></span></div><span class="pill ' + e[1] + '">' + e[0] + "</span></div>" +
             (ok ? '<a class="btn sm" href="#appel/m/' + m.id + '">Louer</a>' : '<span class="mu" style="font-size:12px;max-width:80px;text-align:right">Pas disponible</span>') + "</div>";
-        }).join("") : '<p class="mu">Aucune machine avec ces filtres. Touchez « Toutes ».</p>')
+        }).join("") : '<p class="mu">Aucune machine de location avec ces choix. Touchez « Toutes ».</p>')
         : '<div class="card"><p style="margin:0">Aucune machine de ce type dans la flotte de location pour l\'instant.</p><p class="mu" style="margin:6px 0 0">Vous pouvez quand même noter la demande : elle arrive dans « À faire ».</p></div>') +
       '<a class="btn g" href="#appel/c/' + cid + '" style="margin-top:12px">Demande pour ce type, sans machine précise</a>';
+    app.querySelectorAll("[data-mq]").forEach(function (x) { x.onclick = function () { fMq = x.dataset.mq; VUES.caisse(cid); }; });
     app.querySelectorAll("[data-lv]").forEach(function (x) { x.onclick = function () { fLev = x.dataset.lv; VUES.caisse(cid); }; });
     app.querySelectorAll("[data-cp]").forEach(function (x) { x.onclick = function () { fCap = x.dataset.cp; VUES.caisse(cid); }; });
     app.querySelectorAll("[data-tr]").forEach(function (x) { x.onclick = function () { tri = x.dataset.tr; VUES.caisse(cid); }; });
@@ -857,7 +864,7 @@
   /* Mode d'emploi pour un nouvel utilisateur */
   VUES.aide = function () {
     var E = [
-      ["Choisir la machine", "Un client appelle ou écrit. Dans « Machines », touchez le type demandé, filtrez par hauteur de levée ou capacité, puis « Louer ». Remplissez les 4 étapes : le client, son besoin, les dates, le transport."],
+      ["Choisir la machine", "Un client appelle ou écrit. Dans « Machines », touchez le type demandé, puis la marque si le client en veut une, filtrez par hauteur de levée ou capacité, puis « Louer ». Remplissez les 4 étapes : le client, son besoin, les dates, le transport."],
       ["Faire l'offre", "L'appli classe les machines libres de la plus adaptée à la moins adaptée. Choisissez-en une, avec ou sans transport : le prix se calcule seul. Touchez « Envoyer l'offre par e-mail »."],
       ["Signature", "Le client signe avec le lien de l'e-mail. S'il est devant vous, ouvrez l'offre et faites-le signer sur l'écran. Dès la signature, l'ordre de travail est créé automatiquement."],
       ["Ordre de travail", "Vérifiez-le (adresse, ce qu'il faut préparer) et envoyez-le à l'atelier par e-mail. L'atelier saisit ensuite la préparation : heures, état, photos."],
