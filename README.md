@@ -3,7 +3,10 @@
 Démo d'une appli de location de matériel (chariots élévateurs, nacelles, manutention, nettoyage) pour Neuwerth Logistics SA.
 Elle reprend l'« Espace loueur » de NautiConnect, adapté au matériel de manutention.
 
-**Données fictives** : tout est gardé dans le navigateur (localStorage). Rien n'est envoyé sur un serveur.
+**Machines** : la flotte de location de admin.neuwerth.ch (statut « location » et « locationlongue »), avec seulement la marque, le modèle et les caractéristiques. Ni client, ni prix, ni n° de série.
+**Réservations et clients** : fictifs. Tout est gardé dans le navigateur (localStorage), rien n'est envoyé sur un serveur.
+
+Étape suivante : une page d'export (par ex. `location.json`) sur admin.neuwerth.ch, que l'appli lira à la place de `data.js`.
 Le bouton « Réinitialiser » remet la démo à zéro.
 
 ## Deux vues (bouton en haut à droite)
