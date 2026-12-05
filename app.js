@@ -434,7 +434,7 @@
 
   /* ----- l'offre : document avec conditions générales, signé en ligne ----- */
   function docOffre(r) {
-    var m = machine(r.machine), c = calcul(m, r.debut, r.fin, r.mode, r.tr || r.zone, r.remise), no = "OF-" + r.id.replace(/^r/, "").toUpperCase();
+    var m = machine(r.machine), c = calcul(m, r.debut, r.fin, r.mode, r.tr || r.zone, r.remise), no = (r.sl && r.sl.offre) || "OF-" + r.id.replace(/^r/, "").toUpperCase();
     return '<article class="doc"><div class="doc-h"><div class="logo" style="color:var(--tx)">NEUWERTH<b>LOCATION</b></div><div class="mu" style="text-align:right;font-size:12px">Neuwerth Logistics SA<br>Rue de la Greneye 12, 1957 Ardon<br>027 305 33 33</div></div>' +
       '<h2 class="h2" style="margin-top:10px">Offre de location ' + no + "</h2>" +
       '<p class="mu" style="margin:0">Établie le ' + fdl(r.offreLe || iso(today())) + " · valable " + DB.reglages.validite + " jours</p>" +
@@ -774,7 +774,7 @@
   VUES.reception = function (id) {
     var r = resa(id); if (!r || r.statut !== "livraison") return go(r ? "resa/" + r.id : "tableau");
     var m = machine(r.machine), dep = DB.edl.filter(function (e) { return e.resa === r.id && e.type === "depart"; })[0];
-    app.innerHTML = '<div class="hd"><a class="back" href="#encours">← En cours</a></div><h1 class="ph1">Bon de livraison</h1><p class="next">👉 Passez le téléphone au client : il vérifie, coche et signe.</p>' +
+    app.innerHTML = '<div class="hd"><a class="back" href="#encours">← En cours</a></div><h1 class="ph1">Bon de livraison' + (r.sl && r.sl.bl ? " n° " + esc(r.sl.bl) : "") + '</h1><p class="next">👉 Passez le téléphone au client : il vérifie, coche et signe.</p>' +
       '<div class="card"><b>' + esc(m.nom) + " · N° " + esc(m.id) + '</b><div class="mu">' + esc(r.client) + " · " + periode(r) + "</div>" +
       (dep ? '<p style="margin:8px 0 0">Compteur au départ : <b>' + esc(dep.compteur) + " h</b> · batterie / carburant : <b>" + esc(dep.batterie) + " %</b>" + (dep.remarque ? "<br>État : " + esc(dep.remarque) : "") + "</p>" + (dep.photos && dep.photos.length ? '<div class="phs">' + dep.photos.map(function (s) { return '<img src="' + s + '" alt="">'; }).join("") + "</div>" : "") : "") + "</div>" +
       '<div class="card"><label class="l" for="sn">Reçue par</label><input class="f" id="sn" value="' + esc(r.contact) + '">' +
@@ -794,7 +794,7 @@
   VUES.facture = function (id) {
     var r = resa(id); if (!r || RANG[r.statut] < RANG.facture) return go(r ? "resa/" + r.id : "tableau");
     var m = machine(r.machine), c = calcul(m, r.debut, r.fin, r.mode, r.tr || r.zone, r.remise), reps = r.reparations || [], totRep = reps.reduce(function (s, x) { return s + x[1]; }, 0);
-    var ht = c.ht + totRep, no = "FA-" + r.id.replace(/^r/, "").toUpperCase();
+    var ht = c.ht + totRep, no = (r.sl && r.sl.facture) || "FA-" + r.id.replace(/^r/, "").toUpperCase();
     function l(a, b, v, cl) { return '<div class="ln' + (cl ? " " + cl : "") + '"><span>' + a + (b ? "<small>" + b + "</small>" : "") + "</span><b>" + v + "</b></div>"; }
     app.innerHTML = '<div class="hd"><a class="back" href="#encours">← En cours</a><button class="btn g sm" style="margin-left:auto" id="pr">Imprimer / PDF</button></div>' +
       '<article class="doc"><div class="doc-h"><div class="logo" style="color:var(--tx)">NEUWERTH<b>LOCATION</b></div><div class="mu" style="text-align:right;font-size:12px">Neuwerth Logistics SA<br>Rue de la Greneye 12, 1957 Ardon<br>027 305 33 33</div></div>' +
@@ -913,6 +913,8 @@
         '<div class="ec-et">' + ET6.map(function (x, i) { return '<i class="' + (i < g ? "ok" : i === g ? "on" : "") + '"></i>'; }).join("") + "<span>" + ET6[g] + "</span></div>" +
         (bt ? '<button class="btn" data-av="' + r.id + '">' + bt + "</button>" : "") +
         (bt && m ? '<a href="#" class="skip" data-sk="' + r.id + '">Passer cette étape →</a>' : "") +
+        '<details class="sl"' + (r.sl && (r.sl.offre || r.sl.bl || r.sl.facture) ? "" : "") + '><summary>N° SelectLine' + (r.sl && (r.sl.offre || r.sl.bl || r.sl.facture) ? " : " + [r.sl.offre && "offre " + esc(r.sl.offre), r.sl.bl && "BL " + esc(r.sl.bl), r.sl.facture && "facture " + esc(r.sl.facture)].filter(Boolean).join(" · ") : "") + "</summary><div class=\"row\">" +
+          [["offre", "Offre"], ["bl", "Bulletin de livraison"], ["facture", "Facture"]].map(function (k) { return '<div><label class="l">' + k[1] + '</label><input class="f" data-sl="' + r.id + '" data-sk2="' + k[0] + '" value="' + esc((r.sl || {})[k[0]] || "") + '"></div>'; }).join("") + "</div></details>" +
         (r.ot || g === 0 ? '<div class="ec-lk">' + (g === 0 ? '<a href="#mail/offre/' + r.id + '">Renvoyer l\'offre par e-mail</a>' : r.signature ? '<a href="#offre/' + r.id + '">Offre signée ✓</a>' : "") + (r.reception ? '<a href="#resa/' + r.id + '">Bon de livraison ✓</a>' : "") + (r.ot ? '<a href="#ot/' + r.id + '">Ordre de travail</a>' : "") +
           DB.edl.filter(function (e) { return e.resa === r.id; }).map(function (e) { return '<a href="#resa/' + r.id + '">Check ' + (e.type === "depart" ? "départ" : "retour") + " ✓</a>"; }).join("") + "</div>" : "") + "</div>";
     }
@@ -921,6 +923,7 @@
       (fin.length ? '<details class="card" style="margin-top:14px"><summary>Terminées · ' + fin.length + "</summary>" + fin.map(ligne).join("") + "</details>" : "") + pied();
     app.querySelectorAll("[data-av]").forEach(function (b) { b.onclick = function () { avance(resa(b.dataset.av)); }; });
     app.querySelectorAll("[data-sk]").forEach(function (b) { b.onclick = function (e) { e.preventDefault(); passer(resa(b.dataset.sk)); }; });
+    app.querySelectorAll("[data-sl]").forEach(function (i) { i.onchange = function () { var r = resa(i.dataset.sl); r.sl = r.sl || {}; r.sl[i.dataset.sk2] = i.value.trim(); save(); toast("N° SelectLine enregistré"); }; });
     brancherPied();
   };
 
