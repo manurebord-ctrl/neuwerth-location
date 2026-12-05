@@ -451,7 +451,7 @@
     var r = resa(id); if (!r) return go(MODE === "pro" ? "demandes" : "mes");
     var signer = r.statut === "offre";
     if (!r.machine) return go(MODE === "pro" ? "envoyer/" + r.id : "mes");
-    app.innerHTML = '<div class="hd"><a class="back" href="#' + (MODE === "pro" ? "resa/" + r.id : "mes") + '">← Retour</a><button class="btn g sm" style="margin-left:auto" id="pr">Imprimer / PDF</button></div>' + (signer ? '<p class="next">👉 ' + AIDE.offre + "</p>" : "") + docOffre(r) +
+    app.innerHTML = '<div class="hd"><a class="back" href="#encours">← En cours</a><button class="btn g sm" style="margin-left:auto" id="pr">Imprimer / PDF</button></div>' + (signer ? '<p class="next">👉 ' + AIDE.offre + "</p>" : "") + docOffre(r) +
       (signer ? '<div class="card"><b>Signature du client</b><label class="l" for="sn" style="margin-top:8px">Nom et prénom</label><input class="f" id="sn" value="' + esc(r.contact) + '">' +
         '<label style="display:flex;gap:8px;align-items:flex-start;font-size:14px;margin-bottom:8px"><input type="checkbox" id="cgok" style="margin-top:3px"> J\'ai lu et j\'accepte l\'offre et les conditions générales de location.</label>' +
         '<canvas class="sig" id="sg"></canvas><button type="button" class="btn g sm" id="sgc" style="margin:6px 0 10px">Effacer</button><button class="btn" id="sig">Signer et confirmer la location</button></div>' : "") +
@@ -464,7 +464,7 @@
         if (!$("cgok").checked) return toast("Cochez l'acceptation des conditions générales");
         if (!s.ok()) return toast("Il manque votre signature");
         r.signature = s.png(); r.signePar = $("sn").value.trim() || r.contact; r.signeLe = iso(today()); otAuto(r); save();
-        toast("Offre signée. L'ordre de travail est prêt : envoyez-le à l'atelier"); go("resa/" + r.id);
+        toast("Offre signée. Vérifiez l'ordre de travail puis envoyez-le à l'atelier"); go("ot/" + r.id + "/modif");
       };
     }
   };
@@ -645,7 +645,8 @@
       '<p class="lead">' + (type === "ot" ? "L'ordre de travail part par e-mail à l'atelier." : "Le client reçoit l'offre par e-mail, avec un lien pour la signer en ligne.") + "</p>" +
       '<div class="mail"><div class="mh"><span class="mu">À</span> ' + (to ? esc(to) : '<input class="f" id="to" type="email" placeholder="e-mail de l\'atelier" style="margin:0">') + '</div><div class="mh"><span class="mu">Objet</span> <b>' + esc(sujet) + '</b></div><div class="mb">' + esc(corps).replace(/\n/g, "<br>") + "</div></div>" +
       '<a class="btn" id="mt">Ouvrir dans ma messagerie</a><p class="mu" style="text-align:center">Dans la démo, l\'e-mail n\'est pas envoyé automatiquement : ce bouton le prépare dans votre messagerie.</p>' +
-      '<a class="btn g" href="#tableau">Retour à « À faire »</a>';
+      (type === "offre" && r.statut === "offre" ? '<a class="btn g" href="#offre/' + r.id + '">✍ Le client est là : signer sur ce téléphone</a>' : "") +
+      '<a class="btn g" href="#encours" style="margin-top:8px">Retour à « En cours »</a>';
     function lien() { var dest = to || ($("to") && $("to").value.trim()) || ""; $("mt").href = "mailto:" + encodeURIComponent(dest) + "?subject=" + encodeURIComponent(sujet) + "&body=" + encodeURIComponent(corps); }
     if ($("to")) $("to").oninput = function () { g.mailAtelier = $("to").value.trim(); save(); lien(); };
     lien();
@@ -773,7 +774,7 @@
   VUES.reception = function (id) {
     var r = resa(id); if (!r || r.statut !== "livraison") return go(r ? "resa/" + r.id : "tableau");
     var m = machine(r.machine), dep = DB.edl.filter(function (e) { return e.resa === r.id && e.type === "depart"; })[0];
-    app.innerHTML = '<div class="hd"><a class="back" href="#encours">← En cours</a></div><h1 class="ph1">Réception par le client</h1>' +
+    app.innerHTML = '<div class="hd"><a class="back" href="#encours">← En cours</a></div><h1 class="ph1">Bon de livraison</h1><p class="next">👉 Passez le téléphone au client : il vérifie, coche et signe.</p>' +
       '<div class="card"><b>' + esc(m.nom) + " · N° " + esc(m.id) + '</b><div class="mu">' + esc(r.client) + " · " + periode(r) + "</div>" +
       (dep ? '<p style="margin:8px 0 0">Compteur au départ : <b>' + esc(dep.compteur) + " h</b> · batterie / carburant : <b>" + esc(dep.batterie) + " %</b>" + (dep.remarque ? "<br>État : " + esc(dep.remarque) : "") + "</p>" + (dep.photos && dep.photos.length ? '<div class="phs">' + dep.photos.map(function (s) { return '<img src="' + s + '" alt="">'; }).join("") + "</div>" : "") : "") + "</div>" +
       '<div class="card"><label class="l" for="sn">Reçue par</label><input class="f" id="sn" value="' + esc(r.contact) + '">' +
@@ -785,7 +786,7 @@
       if (!$("okm").checked) return toast("Le client doit cocher la confirmation");
       if (!sg.ok()) return toast("Il manque la signature du client");
       r.reception = { par: $("sn").value.trim(), date: iso(today()), signature: sg.png() }; r.statut = "en_cours"; save();
-      toast("Machine chez le client : location en cours"); go("resa/" + r.id);
+      toast("Bon de livraison signé : location en cours"); go("encours");
     };
   };
 
@@ -795,7 +796,7 @@
     var m = machine(r.machine), c = calcul(m, r.debut, r.fin, r.mode, r.tr || r.zone, r.remise), reps = r.reparations || [], totRep = reps.reduce(function (s, x) { return s + x[1]; }, 0);
     var ht = c.ht + totRep, no = "FA-" + r.id.replace(/^r/, "").toUpperCase();
     function l(a, b, v, cl) { return '<div class="ln' + (cl ? " " + cl : "") + '"><span>' + a + (b ? "<small>" + b + "</small>" : "") + "</span><b>" + v + "</b></div>"; }
-    app.innerHTML = '<div class="hd"><a class="back" href="#' + (MODE === "pro" ? "resa/" + r.id : "mes") + '">← Retour</a><button class="btn g sm" style="margin-left:auto" id="pr">Imprimer / PDF</button></div>' +
+    app.innerHTML = '<div class="hd"><a class="back" href="#encours">← En cours</a><button class="btn g sm" style="margin-left:auto" id="pr">Imprimer / PDF</button></div>' +
       '<article class="doc"><div class="doc-h"><div class="logo" style="color:var(--tx)">NEUWERTH<b>LOCATION</b></div><div class="mu" style="text-align:right;font-size:12px">Neuwerth Logistics SA<br>Rue de la Greneye 12, 1957 Ardon<br>027 305 33 33</div></div>' +
       '<h2 class="h2" style="margin-top:10px">Facture ' + no + '</h2><p class="mu" style="margin:0">' + fdl(r.factureLe || iso(today())) + " · payable à 30 jours net</p>" +
       '<p style="font-size:14px"><b>' + esc(r.client) + "</b><br>" + esc(r.contact) + "<br>" + esc(r.email) + "</p>" +
@@ -871,12 +872,12 @@
   /* En cours : une ligne par location, 6 étapes, un seul bouton pour passer à la suivante */
   var ETG = { demande: 0, offre: 0, signee: 1, ot: 1, prete: 2, livraison: 2, en_cours: 3, fin: 3, reprise: 3, check: 4, facture: 4, terminee: 5 };
   var ET6 = ["Offre envoyée", "Signée · atelier", "Prête", "Chez le client", "Rentrée", "Terminée"];
-  var BT6 = ["Le client a signé", "Check départ (atelier)", "Remise au client", "Machine rentrée", "Check retour (atelier)", ""];
+  var BT6 = ["✍ Faire signer l'offre", "Check départ (atelier)", "✍ Bon de livraison (signature)", "Machine rentrée", "Check retour (atelier)", ""];
   function avance(r) {
     var m = machine(r.machine), g = ETG[r.statut], t = iso(today());
-    if (g === 0) { if (!m) return go("envoyer/" + r.id); r.signeLe = t; otAuto(r); save(); toast("Ordre de travail créé : vérifiez-le"); return go("ot/" + r.id + "/modif"); }
+    if (g === 0) { if (!m) return go("envoyer/" + r.id); return go("offre/" + r.id); }
     if (g === 1) { if (r.statut === "signee") otAuto(r); save(); return go("atelier/" + r.id); }
-    else if (g === 2) { r.statut = "en_cours"; r.departLe = t; }
+    else if (g === 2) { if (r.statut === "livraison" || r.statut === "prete") { r.statut = "livraison"; r.departLe = t; save(); return go("reception/" + r.id); } }
     else if (g === 3) { r.statut = "check"; r.retourLe = t; if (m) m.etat = "check"; save(); return go("atelier/" + r.id); }
     else if (g === 4) { save(); return go(r.statut === "check" ? "atelier/" + r.id : "facture/" + r.id); }
     save(); VUES.encours();
@@ -890,7 +891,7 @@
       return '<div class="ec"><a class="ec-tx" href="#resa/' + r.id + '"><b>' + esc(r.client) + '</b><span class="mu">' + (m ? esc(m.modele) + " · N° " + esc(m.id) : "Machine à choisir") + " · " + fd(r.debut) + " → " + fd(r.fin) + "</span></a>" +
         '<div class="ec-et">' + ET6.map(function (x, i) { return '<i class="' + (i < g ? "ok" : i === g ? "on" : "") + '"></i>'; }).join("") + "<span>" + ET6[g] + "</span></div>" +
         (bt ? '<button class="btn" data-av="' + r.id + '">' + bt + "</button>" : "") +
-        (r.ot || g === 0 ? '<div class="ec-lk">' + (g === 0 ? '<a href="#offre/' + r.id + '">Voir l\'offre</a>' : "") + (r.ot ? '<a href="#ot/' + r.id + '">Ordre de travail</a>' : "") +
+        (r.ot || g === 0 ? '<div class="ec-lk">' + (g === 0 ? '<a href="#mail/offre/' + r.id + '">Renvoyer l\'offre par e-mail</a>' : r.signature ? '<a href="#offre/' + r.id + '">Offre signée ✓</a>' : "") + (r.reception ? '<a href="#resa/' + r.id + '">Bon de livraison ✓</a>' : "") + (r.ot ? '<a href="#ot/' + r.id + '">Ordre de travail</a>' : "") +
           DB.edl.filter(function (e) { return e.resa === r.id; }).map(function (e) { return '<a href="#resa/' + r.id + '">Check ' + (e.type === "depart" ? "départ" : "retour") + " ✓</a>"; }).join("") + "</div>" : "") + "</div>";
     }
     app.innerHTML = '<h1 class="ph1">En cours</h1>' +
@@ -1026,7 +1027,7 @@
       ["Louer", "Un client appelle. Dans « Louer », touchez le type de machine, la marque si besoin, puis « Louer » sur la machine."],
       ["Dates, client, transport", "Touchez le premier et le dernier jour sur le calendrier, le client, puis « Il vient à Ardon » ou « On livre ». Le prix se calcule seul."],
       ["Envoyer l'offre", "Vérifiez le ticket et touchez « Envoyer l'offre par e-mail »."],
-      ["En cours", "Toutes les locations sont dans « En cours ». Sur chaque ligne, un seul bouton : touchez-le quand l'étape est faite (le client a signé, la machine est prête, remise au client, rentrée, check OK)."],
+      ["En cours", "Toutes les locations sont dans « En cours ». Sur chaque ligne, un seul bouton rouge : faire signer l'offre sur le téléphone, check départ, bon de livraison signé par le client, machine rentrée, check retour."],
       ["Automatique", "Quand le client a signé, l'ordre de travail part par e-mail à l'atelier. Après le check, la facture est prête à envoyer."]
     ];
     app.innerHTML = '<div class="hd"><a class="back" href="#tableau">← À faire</a><button class="btn g sm" style="margin-left:auto" id="pr">Imprimer</button></div><h1 class="ph1">Mode d\'emploi</h1>' +
