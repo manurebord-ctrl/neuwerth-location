@@ -242,3 +242,6 @@ button.ct{font:inherit;cursor:pointer}
 .tk-h{font-family:var(--fd);text-transform:uppercase;letter-spacing:.05em;text-align:center;border-bottom:1px dashed #bbb;padding-bottom:6px;margin-bottom:6px}
 .tk-l{display:flex;justify-content:space-between;gap:10px;padding:3px 0}.tk-l span{color:var(--mu)}.tk-l.tot{border-top:1px dashed #bbb;margin-top:6px;padding-top:8px;font-size:16px}.tk-l.tot span{color:var(--tx)}
 .btn[disabled]{opacity:.45;pointer-events:none}
+.tarifs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:0 0 10px}
+.tarifs div{background:var(--tile);border-radius:8px;padding:6px 2px;text-align:center;display:flex;flex-direction:column;gap:1px;border:2px solid transparent}
+.tarifs span{font-size:11px;color:var(--mu)}.tarifs b{font-size:13px}.tarifs .on{border-color:var(--ac);background:#fff}

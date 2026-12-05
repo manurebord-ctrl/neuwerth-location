@@ -56,15 +56,25 @@
   function $(id) { return document.getElementById(id); }
 
   /* ---------- prix : tarif le plus avantageux (mois, semaines, jours) ---------- */
+  /* Tarifs : jour, semaine, mois, 6 mois, année. Le prix le plus avantageux pour le client est calculé seul
+     (ex. 6 jours coûtent au plus 1 semaine, 5 mois au plus 6 mois). */
+  var UNITES = [["an", 365, "an", "ans"], ["mois6", 182, "6 mois", "× 6 mois"], ["mois", 30, "mois", "mois"], ["semaine", 7, "sem.", "sem."], ["jour", 1, "j", "j"]];
+  function tarifs(m) { var t = m.tarif || {}; return { jour: t.jour || 0, semaine: t.semaine || t.jour * 5, mois: t.mois || t.semaine * 4, mois6: t.mois6 || (t.mois || 0) * 5, an: t.an || (t.mois || 0) * 9 }; }
+  function prixLoc(m, j) {
+    var t = tarifs(m), best = [{ p: 0, n: {} }];
+    for (var d = 1; d <= j; d++) {
+      var b = null;
+      UNITES.forEach(function (u) { var prev = best[Math.max(0, d - u[1])], p = prev.p + t[u[0]]; if (!b || p < b.p) { var n = {}; for (var k in prev.n) n[k] = prev.n[k]; n[u[0]] = (n[u[0]] || 0) + 1; b = { p: p, n: n }; } });
+      best.push(b);
+    }
+    var r = best[j], detail = UNITES.filter(function (u) { return r.n[u[0]]; }).map(function (u) { var c = r.n[u[0]]; return u[0] === "mois6" ? (c > 1 ? c + " × 6 mois" : "6 mois") : c + " " + (c > 1 ? u[3] : u[2]); }).join(" + ");
+    return { loc: r.p, detail: detail, n: r.n };
+  }
   function calcul(m, debut, fin, mode, zid, remise) {
-    var t = m.tarif, j = Math.max(1, nbJours(debut, fin)), mois = Math.floor(j / 30), r = j - mois * 30, sem = Math.floor(r / 7), jr = r - sem * 7;
-    var loc = mois * t.mois + Math.min(sem * t.semaine + Math.min(jr * t.jour, t.semaine), t.mois);
-    if (jr * t.jour >= t.semaine) { sem++; jr = 0; }
-    var detail = (mois ? mois + " mois" : "") + (mois && (sem || jr) ? " + " : "") + (sem ? sem + " sem." : "") + (sem && jr ? " + " : "") + (jr ? jr + " j" : "");
-    if (r && sem * t.semaine + Math.min(jr * t.jour, t.semaine) >= t.mois) detail = (mois + 1) + " mois";
+    var j = Math.max(1, nbJours(debut, fin)), pl = prixLoc(m, j), loc = pl.loc, detail = pl.detail, n = pl.n;
     var z = zone(zid), liv = mode === "livraison" && z ? z.prix * 2 : 0;
     var rem = Math.round(loc * (remise || 0)) / 100, ht = loc - rem + liv;
-    return { jours: j, detail: detail, loc: loc, remise: rem, liv: liv, zone: z, ht: ht, tva: ht * TVA, ttc: ht * (1 + TVA) };
+    return { jours: j, detail: detail, n: n, loc: loc, remise: rem, liv: liv, zone: z, ht: ht, tva: ht * TVA, ttc: ht * (1 + TVA) };
   }
   function lignesPrix(c, m) {
     function l(a, b, v, cl) { return '<div class="ln' + (cl ? " " + cl : "") + '"><span>' + a + (b ? '<small>' + b + "</small>" : "") + "</span><b>" + v + "</b></div>"; }
@@ -72,7 +82,7 @@
       (c.remise ? l("Remise", "", "− " + chf(c.remise)) : "") +
       (c.liv ? l("Livraison et reprise", esc(c.zone.nom) + " · 2 × " + chf0(c.zone.prix), chf(c.liv)) : l("Transport", "enlèvement et retour au dépôt", "inclus")) +
       l("Total hors TVA", "", chf(c.ht), "st") + l("TVA 8,1 %", "", chf(c.tva)) + l("Total TTC", "", chf(c.ttc), "tot") +
-      '<p class="mu" style="margin:8px 0 0">Tarifs : ' + chf0(m.tarif.jour) + " / jour · " + chf0(m.tarif.semaine) + " / semaine · " + chf0(m.tarif.mois) + " / mois (hors TVA).</p>";
+      (function () { var t = tarifs(m); return '<p class="mu" style="margin:8px 0 0">Tarifs : ' + chf0(t.jour) + " / jour · " + chf0(t.semaine) + " / semaine · " + chf0(t.mois) + " / mois · " + chf0(t.mois6) + " / 6 mois · " + chf0(t.an) + " / an (hors TVA).</p>"; })();
   }
 
   /* ---------- disponibilité ---------- */
@@ -283,7 +293,7 @@
     app.innerHTML = '<div class="hd"><a class="back" href="#catalogue">← Catalogue</a></div>' +
       '<div class="big">' + icone(m.icone) + "</div>" +
       '<h1 class="ph1">' + esc(m.nom) + '</h1><p class="lead">' + esc(cat(m.cat).nom) + " · N° Neuwerth " + esc(m.id) + "</p>" +
-      '<div class="card"><div class="row" style="text-align:center">' + [["jour", m.tarif.jour], ["semaine", m.tarif.semaine], ["mois", m.tarif.mois]].map(function (x) { return '<div><div class="kpi" style="font-size:26px">' + chf0(x[1]).replace("CHF ", "") + '</div><span class="mu">CHF / ' + x[0] + "</span></div>"; }).join("") + "</div>" +
+      '<div class="card"><div class="row" style="text-align:center">' + [["jour", tarifs(m).jour], ["semaine", tarifs(m).semaine], ["mois", tarifs(m).mois], ["6 mois", tarifs(m).mois6], ["année", tarifs(m).an]].map(function (x) { return '<div><div class="kpi" style="font-size:26px">' + chf0(x[1]).replace("CHF ", "") + '</div><span class="mu">CHF / ' + x[0] + "</span></div>"; }).join("") + "</div>" +
       '<p class="mu" style="margin:10px 0 0;text-align:center">Prix hors TVA' + (m.permis ? " · <b>" + esc(m.permis) + " requis</b>" : "") + "</p></div>" +
       '<div class="card"><b>Caractéristiques</b><dl class="spec" style="margin:8px 0 0">' + sp + "</dl></div>" +
       (m.equip && m.equip.length ? '<div class="card"><b>Équipements</b><div class="chips" style="margin-bottom:0">' + m.equip.map(function (e) { return '<span class="pill ok">' + esc(e) + "</span>"; }).join("") + "</div></div>" : "") +
@@ -825,6 +835,11 @@
     var clients = []; DB.reservations.slice().reverse().forEach(function (r) { if (r.client && !clients.some(function (c) { return c.client === r.client; })) clients.push({ client: r.client, contact: r.contact, tel: r.tel, email: r.email }); });
     var ETP = ["Dates", "Client", "Transport", "Offre"];
     function ok(e) { return e === 1 ? st.sel.a && !st.att : e === 2 ? st.cl && st.cl.client && st.cl.tel && st.cl.email : e === 3 ? st.mode === "enlevement" || (st.mode === "livraison" && st.zid && st.adr) : true; }
+    function grille() {
+      var t = tarifs(m), c = st.sel.a && !st.att ? calcul(m, st.sel.a, st.sel.b, "enlevement", "", 0) : null, used = c ? c.detail : "";
+      var t = tarifs(m), c = st.sel.a && !st.att ? calcul(m, st.sel.a, st.sel.b, "enlevement", "", 0) : null;
+      return '<div class="tarifs">' + [["jour", "Jour"], ["semaine", "Semaine"], ["mois", "Mois"], ["mois6", "6 mois"], ["an", "Année"]].map(function (u) { var q = c && c.n[u[0]]; return '<div' + (q ? ' class="on"' : "") + "><span>" + u[1] + (q > 1 ? " × " + q : "") + "</span><b>" + chf0(t[u[0]]) + "</b></div>"; }).join("") + "</div>";
+    }
     function ticket() {
       var c = st.sel.a && !st.att ? calcul(m, st.sel.a, st.sel.b, st.mode || "enlevement", st.zid, 0) : null;
       function l(a, b) { return '<div class="tk-l"><span>' + a + "</span><b>" + b + "</b></div>"; }
@@ -832,12 +847,12 @@
         l("Dates", st.sel.a && !st.att ? fd(st.sel.a) + " → " + fd(st.sel.b) : "—") +
         l("Client", st.cl && st.cl.client ? esc(st.cl.client) : "—") +
         l("Transport", st.mode === "livraison" ? "Livraison" + (st.zid ? " · " + chf0(zone(st.zid).prix * 2) : "") : st.mode === "enlevement" ? "Enlèvement Ardon" : "—") +
-        (c ? '<div class="tk-l tot"><span>Total hors TVA</span><b>' + chf(c.ht) + "</b></div>" : "") + "</div>";
+        (c ? l("Location " + c.jours + " j", esc(c.detail) + " · " + chf(c.loc)) : "") + (c ? '<div class="tk-l tot"><span>Total hors TVA</span><b>' + chf(c.ht) + "</b></div>" : "") + "</div>";
     }
     function vue() {
       var e = st.e, h = '<div class="hd"><a class="back" href="#caisse/' + m.cat + '">← ' + esc(cat(m.cat).nom) + '</a></div>' +
         '<div class="pick-m on" style="cursor:default;margin-bottom:10px"><div class="img fl">' + icone(m.icone) + '</div><div style="flex:1;text-align:left"><b>' + esc(m.modele) + '</b><span class="mu" style="display:block">N° ' + esc(m.id) + " · " + mtr(m.lev) + " · " + m.cap.toLocaleString("fr-CH") + " kg</span></div></div>" +
-        '<div class="etp">' + ETP.map(function (x, i) { var n = i + 1; return '<button class="' + (n === e ? "on" : n < e ? "fait" : "") + '" data-et="' + n + '"' + (n > e && !(ok(n - 1) && n - 1 <= e) ? " disabled" : "") + "><i>" + (n < e ? "✓" : n) + "</i>" + x + "</button>"; }).join("") + "</div>";
+        grille() + '<div class="etp">' + ETP.map(function (x, i) { var n = i + 1; return '<button class="' + (n === e ? "on" : n < e ? "fait" : "") + '" data-et="' + n + '"' + (n > e && !(ok(n - 1) && n - 1 <= e) ? " disabled" : "") + "><i>" + (n < e ? "✓" : n) + "</i>" + x + "</button>"; }).join("") + "</div>";
       if (e === 1) h += '<h1 class="ph1">Quand ?</h1><p class="next">👉 Touchez le premier jour, puis le dernier. Les jours barrés sont déjà pris.</p><div id="pk"></div>';
       if (e === 2) h += '<h1 class="ph1">Pour qui ?</h1><div class="caisse sm">' + clients.map(function (c, i) { return '<button class="ct cl' + (st.cl && !st.nouveau && st.cl.client === c.client ? " on" : "") + '" data-cl="' + i + '"><b>' + esc(c.client) + "</b><span>" + esc(c.contact || "") + "</span></button>"; }).join("") +
         '<button class="ct cl nv' + (st.nouveau ? " on" : "") + '" id="nv"><b>+ Nouveau client</b></button></div>' +
@@ -855,8 +870,8 @@
       } else h += '<button class="btn" id="sv"' + (ok(e) ? "" : " disabled") + ">Suivant →</button>";
       app.innerHTML = h + (e < 4 ? ticket() : "");
       app.querySelectorAll("[data-et]").forEach(function (b) { b.onclick = function () { st.e = +b.dataset.et; vue(); }; });
-      function maj() { var b = $("sv"); if (b) b.disabled = !ok(e); var t = app.querySelector(".ticket"); if (t) t.outerHTML = ticket(); }
-      if (e === 1) picker($("pk"), m, st.sel, function (s, a) { st.att = a; maj(); if (!a) setTimeout(function () { st.e = 2; vue(); }, 350); });
+      function maj() { var b = $("sv"); if (b) b.disabled = !ok(e); var t = app.querySelector(".ticket"); if (t) t.outerHTML = ticket(); var g = app.querySelector(".tarifs"); if (g) g.outerHTML = grille(); }
+      if (e === 1) picker($("pk"), m, st.sel, function (s, a) { st.att = a; maj(); if (!a) setTimeout(function () { if (st.e === 1 && !st.att) { st.e = 2; vue(); } }, 900); });
       if (e === 2) {
         app.querySelectorAll("[data-cl]").forEach(function (b) { b.onclick = function () { st.cl = clients[+b.dataset.cl]; st.nouveau = false; st.e = 3; vue(); }; });
         $("nv").onclick = function () { st.nouveau = true; st.cl = { client: "", contact: "", tel: "", email: "" }; vue(); $("cl").focus(); };
@@ -1016,7 +1031,7 @@
           (enc ? '<p class="mu" style="margin:6px 0 0">Chez ' + esc(enc.client) + " jusqu'au " + fd(enc.fin) + "</p>" : "") +
           (m.etat !== "longue" ? '<div class="seg3">' + [["pret", "Prêt"], ["check", "En check"]].map(function (x) { return '<button class="' + (m.etat === x[0] ? "on" : "") + '" data-et="' + x[0] + '" data-m="' + m.id + '">' + x[1] + "</button>"; }).join("") + "</div>" : "") +
           '<label class="sw"><input type="checkbox" data-vis="' + m.id + '"' + (m.visible ? " checked" : "") + "> Proposée à la location dans l'appli</label>" +
-          '<details class="tf"><summary>Tarifs de location (HT)</summary><div class="row">' + ["jour", "semaine", "mois"].map(function (k) { return '<div><label class="l">' + k + '</label><input class="f" type="number" min="0" data-tf="' + m.id + '" data-k="' + k + '" value="' + m.tarif[k] + '"></div>'; }).join("") + "</div></details></div>";
+          '<details class="tf"><summary>Tarifs de location (HT)</summary><div class="row">' + [["jour", "jour"], ["semaine", "semaine"], ["mois", "mois"], ["mois6", "6 mois"], ["an", "année"]].map(function (kk) { var k = kk[0]; return '<div><label class="l">' + kk[1] + '</label><input class="f" type="number" min="0" data-tf="' + m.id + '" data-k="' + k + '" value="' + tarifs(m)[k] + '"></div>'; }).join("") + "</div></details></div>";
       }).join("");
     app.querySelectorAll("[data-et]").forEach(function (b) { b.onclick = function () { machine(b.dataset.m).etat = b.dataset.et; save(); VUES.flotte(); }; });
     app.querySelectorAll("[data-vis]").forEach(function (c) { c.onchange = function () { machine(c.dataset.vis).visible = c.checked; save(); toast(c.checked ? "Machine visible pour les clients" : "Machine retirée du catalogue"); }; });
