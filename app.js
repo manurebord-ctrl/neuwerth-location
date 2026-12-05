@@ -14,7 +14,7 @@
   /* ---------- données ---------- */
   /* Démo vide : aucune réservation, toutes les machines prêtes (sauf location longue). « Exemples » recharge des locations fictives. */
   function vide() { var x = NW_SEED(); x.reservations = []; x.edl = []; x.moi = { client: "", contact: "", tel: "", email: "" }; x.machines.forEach(function (m) { if (m.etat !== "longue") m.etat = "pret"; }); return x; }
-  function load() { try { var x = JSON.parse(localStorage.getItem(KEY)); if (x && x.machines) { var sd = NW_SEED(); x.categories = sd.categories; sd.machines.forEach(function (m) { var y = x.machines.filter(function (z) { return z.id === m.id; })[0]; if (!y) x.machines.push(m); else ["marque", "modele", "nom", "cat", "icone", "specs", "cap", "lev", "permis"].forEach(function (k) { y[k] = m[k]; }); }); return x; } } catch (e) {} return vide(); }
+  function load() { try { var x = JSON.parse(localStorage.getItem(KEY)); if (x && x.machines) { var sd = NW_SEED(); x.categories = sd.categories; if (!x.transport) x.transport = sd.transport; sd.machines.forEach(function (m) { var y = x.machines.filter(function (z) { return z.id === m.id; })[0]; if (!y) x.machines.push(m); else ["marque", "modele", "nom", "cat", "icone", "specs", "cap", "lev", "permis"].forEach(function (k) { y[k] = m[k]; }); }); return x; } } catch (e) {} return vide(); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) { toast("Mémoire du navigateur pleine : fichier ou photos non gardés"); } }
   function reset(ex) { DB = ex ? NW_SEED() : vide(); save(); toast(ex ? "Exemples chargés" : "Démo remise à zéro"); go("caisse"); }
   function machine(id) { return DB.machines.filter(function (m) { return m.id === id; })[0]; }
@@ -70,9 +70,18 @@
     var r = best[j], detail = UNITES.filter(function (u) { return r.n[u[0]]; }).map(function (u) { var c = r.n[u[0]]; return u[0] === "mois6" ? (c > 1 ? c + " × 6 mois" : "6 mois") : c + " " + (c > 1 ? u[3] : u[2]); }).join(" + ");
     return { loc: r.p, detail: detail, n: r.n };
   }
+  /* Transport choisi : { veh, zone, type, grue } → libellé et prix d'un trajet */
+  function vehicule(id) { return (DB.transport.vehicules.filter(function (v) { return v.id === id; })[0]) || null; }
+  function nomZone(id) { var z = DB.transport.zones.filter(function (x) { return x[0] === id; })[0]; return z ? z[1] : id; }
+  function prixTr(tr) {
+    var v = vehicule(tr.veh); if (!v || !tr.zone) return null;
+    var p = v.prix[tr.zone] || {}, b = v.types.length ? p[tr.type || v.types[0][0]] || 0 : p.base || 0, g = tr.grue && v.grue ? p.grue || 0 : 0;
+    var ty = v.types.filter(function (t) { return t[0] === (tr.type || v.types[0][0]); })[0];
+    return { nom: v.nom + " · " + nomZone(tr.zone) + (ty ? " · " + ty[1] : "") + (g ? " · supplément grue" : ""), prix: b + g };
+  }
   function calcul(m, debut, fin, mode, zid, remise) {
     var j = Math.max(1, nbJours(debut, fin)), pl = prixLoc(m, j), loc = pl.loc, detail = pl.detail, n = pl.n;
-    var z = zone(zid), liv = mode === "livraison" && z ? z.prix * 2 : 0;
+    var z = zid && typeof zid === "object" ? prixTr(zid) : zone(zid), liv = mode === "livraison" && z ? z.prix * 2 : 0;
     var rem = Math.round(loc * (remise || 0)) / 100, ht = loc - rem + liv;
     return { jours: j, detail: detail, n: n, loc: loc, remise: rem, liv: liv, zone: z, ht: ht, tva: ht * TVA, ttc: ht * (1 + TVA) };
   }
@@ -162,6 +171,8 @@
     lat: '<rect x="4" y="30" width="56" height="10" rx="1" ' + K + '/><path d="M46 30V16h10l3 6v8" ' + SK + ' stroke-width="2.5"/><rect x="24" y="8" width="4" height="22" ' + K + '/><rect x="32" y="8" width="4" height="22" ' + K + '/><rect x="6" y="24" width="38" height="4" rx="1" ' + R + '/>' + roue(13, 45, 6) + roue(52, 45, 6),
     tpe: '<path d="M14 22L22 5M18 3l8 4" ' + SK + ' stroke-width="3"/><rect x="6" y="20" width="16" height="22" rx="2" ' + K + '/><rect x="8" y="27" width="12" height="3" ' + R + '/><rect x="20" y="38" width="40" height="5" rx="1" ' + K + '/>' + roue(13, 46, 5) + '<circle cx="56" cy="47" r="3" ' + K + '/>',
     tpm: '<path d="M13 36L21 8" ' + SK + ' stroke-width="3"/><path d="M17 4h10v6H17z" ' + SK + ' stroke-width="2.5"/><rect x="8" y="30" width="10" height="10" rx="1" ' + K + '/><circle cx="13" cy="35" r="2" ' + R + '/><rect x="14" y="38" width="46" height="5" rx="1" ' + K + '/>' + roue(12, 46, 5) + '<circle cx="56" cy="47" r="3" ' + K + '/>',
+    lourd: '<rect x="2" y="14" width="38" height="24" rx="1" ' + K + '/><rect x="6" y="20" width="30" height="3" ' + R + '/><path d="M42 20h11l7 9v9H42z" ' + K + '/><path d="M45 23h7l4 6H45z" fill="#fff"/>' + roue(12, 44, 6) + roue(28, 44, 6) + roue(52, 44, 6),
+    pajero: '<path d="M2 34v-8l5-8h16l6 8h3v8z" ' + K + '/><path d="M9 20h6v6H6zM17 20h5l4 6h-9z" fill="#fff"/><path d="M32 30h4" ' + SK + ' stroke-width="2"/><rect x="36" y="20" width="26" height="14" rx="1" ' + SK + ' stroke-width="2.5"/><rect x="38" y="26" width="22" height="3" ' + R + '/>' + roue(10, 38, 5) + roue(26, 38, 5) + roue(49, 38, 5),
     vent: '<path d="M6 34h32q7 0 9 6v4H6z" ' + K + '/><path d="M14 34V18h20l10 6" ' + SK + ' stroke-width="4"/><path d="M8 32L4 24h6" ' + SK + ' stroke-width="2.5"/><rect x="47" y="14" width="3" height="28" ' + K + '/><circle cx="55" cy="21" r="5" ' + R + '/><circle cx="55" cy="34" r="5" ' + R + '/>' + roue(14, 47, 5) + roue(38, 47, 5)
   };
   IC.nac = IC.mat;
@@ -407,7 +418,7 @@
     var me = DB.moi.client, list = DB.reservations.filter(function (r) { return r.moi || r.client === me; }).sort(function (a, b) { return a.debut < b.debut ? 1 : -1; });
     app.innerHTML = '<h1 class="ph1">Mes offres</h1><p class="lead">' + esc(me) + "</p>" +
       (list.length ? list.map(function (r) {
-        var m = mr(r), c = calcul(m, r.debut, r.fin, r.mode, r.zone, r.remise);
+        var m = mr(r), c = calcul(m, r.debut, r.fin, r.mode, r.tr || r.zone, r.remise);
         return '<div class="card"><div style="display:flex;gap:8px;align-items:center"><b style="flex:1">' + (r.machine ? esc(m.nom) : "Demande d'offre · " + esc(cat(r.besoin.cat).nom)) + "</b>" + pill(r.statut) + '</div><div class="mu">' + periode(r) + " · " + (r.mode === "livraison" ? "livraison" : "enlèvement au dépôt") + (r.statut === "demande" ? "" : " · " + chf(c.ttc) + " TTC") + "</div>" + (RANG[r.statut] >= RANG.signee && r.statut !== "terminee" ? suivi(r) : "") +
           (r.statut === "demande" ? '<p class="mu" style="margin:6px 0 0">Neuwerth prépare votre offre et vous l\'envoie par e-mail.</p><button class="btn g sm" style="margin-top:8px" data-an="' + r.id + '">Annuler la demande</button>' : "") +
           (r.statut === "offre" ? '<a class="btn" style="margin-top:8px" href="#offre/' + r.id + '">Lire et signer l\'offre</a>' : "") +
@@ -423,7 +434,7 @@
 
   /* ----- l'offre : document avec conditions générales, signé en ligne ----- */
   function docOffre(r) {
-    var m = machine(r.machine), c = calcul(m, r.debut, r.fin, r.mode, r.zone, r.remise), no = "OF-" + r.id.replace(/^r/, "").toUpperCase();
+    var m = machine(r.machine), c = calcul(m, r.debut, r.fin, r.mode, r.tr || r.zone, r.remise), no = "OF-" + r.id.replace(/^r/, "").toUpperCase();
     return '<article class="doc"><div class="doc-h"><div class="logo" style="color:var(--tx)">NEUWERTH<b>LOCATION</b></div><div class="mu" style="text-align:right;font-size:12px">Neuwerth Logistics SA<br>Rue de la Greneye 12, 1957 Ardon<br>027 305 33 33</div></div>' +
       '<h2 class="h2" style="margin-top:10px">Offre de location ' + no + "</h2>" +
       '<p class="mu" style="margin:0">Établie le ' + fdl(r.offreLe || iso(today())) + " · valable " + DB.reglages.validite + " jours</p>" +
@@ -460,7 +471,7 @@
 
   /* ================= CÔTÉ NEUWERTH ================= */
   function ligneResa(r, actions) {
-    var m = mr(r), c = calcul(m, r.debut, r.fin, r.mode, r.zone, r.remise);
+    var m = mr(r), c = calcul(m, r.debut, r.fin, r.mode, r.tr || r.zone, r.remise);
     return '<div class="card"><div style="display:flex;gap:8px;align-items:center"><b style="flex:1">' + esc(r.client) + "</b>" + pill(r.statut) + "</div>" +
       '<div class="mu">' + (r.machine ? esc(m.nom) + " · N° " + esc(m.id) : "Besoin : " + esc(besoinTx(r.besoin))) + "</div><div>" + periode(r) + ' · <span class="mu">' + c.jours + " j" + (r.machine ? " · " + chf0(c.ht) + " HT" : "") + "</span></div>" + (r.besoin && r.besoin.texte ? '<div class="mu">« ' + esc(r.besoin.texte) + " »</div>" : "") +
       '<div class="mu">' + (r.mode === "livraison" ? "🚚 Livraison : " + esc(r.adresse) : "Enlèvement à Ardon") + "</div>" +
@@ -617,7 +628,7 @@
         "\n\nOrdre de travail complet : " + lienApp("ot/" + r.id) + "\n\nMerci,\nNeuwerth Location";
     } else {
       to = r.email; sujet = "Votre offre de location Neuwerth · " + m.nom;
-      corps = "Bonjour " + r.contact + ",\n\nMerci pour votre demande. Voici notre offre pour la location de : " + m.nom + ", du " + fd(r.debut) + " au " + fd(r.fin) + ".\n\nTotal : " + chf(calcul(m, r.debut, r.fin, r.mode, r.zone, r.remise).ttc) + " TTC.\n" + (r.message ? "\n" + r.message + "\n" : "") +
+      corps = "Bonjour " + r.contact + ",\n\nMerci pour votre demande. Voici notre offre pour la location de : " + m.nom + ", du " + fd(r.debut) + " au " + fd(r.fin) + ".\n\nTotal : " + chf(calcul(m, r.debut, r.fin, r.mode, r.tr || r.zone, r.remise).ttc) + " TTC.\n" + (r.message ? "\n" + r.message + "\n" : "") +
         "\nLire et signer l'offre en ligne : " + lienApp("offre/" + r.id) + "\n\nAvec nos meilleures salutations,\nNeuwerth Logistics SA · 027 305 33 33";
     }
     app.innerHTML = '<div class="hd"><a class="back" href="#encours">← En cours</a></div><h1 class="ph1">' + (type === "ot" ? "Envoyé à l'atelier" : "Offre envoyée") + "</h1>" +
@@ -765,7 +776,7 @@
   /* Facture finale : location + transport + réparations éventuelles */
   VUES.facture = function (id) {
     var r = resa(id); if (!r || RANG[r.statut] < RANG.facture) return go(r ? "resa/" + r.id : "tableau");
-    var m = machine(r.machine), c = calcul(m, r.debut, r.fin, r.mode, r.zone, r.remise), reps = r.reparations || [], totRep = reps.reduce(function (s, x) { return s + x[1]; }, 0);
+    var m = machine(r.machine), c = calcul(m, r.debut, r.fin, r.mode, r.tr || r.zone, r.remise), reps = r.reparations || [], totRep = reps.reduce(function (s, x) { return s + x[1]; }, 0);
     var ht = c.ht + totRep, no = "FA-" + r.id.replace(/^r/, "").toUpperCase();
     function l(a, b, v, cl) { return '<div class="ln' + (cl ? " " + cl : "") + '"><span>' + a + (b ? "<small>" + b + "</small>" : "") + "</span><b>" + v + "</b></div>"; }
     app.innerHTML = '<div class="hd"><a class="back" href="#' + (MODE === "pro" ? "resa/" + r.id : "mes") + '">← Retour</a><button class="btn g sm" style="margin-left:auto" id="pr">Imprimer / PDF</button></div>' +
@@ -866,22 +877,22 @@
   /* Location en caisse : machine choisie → dates → client → transport → ticket et offre */
   VUES.louer = function (mid) {
     var m = machine(mid); if (!m || m.etat === "longue") return go("caisse");
-    var st = { e: 1, sel: { a: null, b: null }, att: true, cl: null, nouveau: false, mode: "", zid: "", adr: "" };
+    var st = { e: 1, sel: { a: null, b: null }, att: true, cl: null, nouveau: false, mode: "", tr: { veh: "", zone: "", type: "", grue: false }, adr: "" };
     var clients = []; DB.reservations.slice().reverse().forEach(function (r) { if (r.client && !clients.some(function (c) { return c.client === r.client; })) clients.push({ client: r.client, contact: r.contact, tel: r.tel, email: r.email }); });
     var ETP = ["Dates", "Client", "Transport", "Offre"];
-    function ok(e) { return e === 1 ? st.sel.a && !st.att : e === 2 ? st.cl && st.cl.client && st.cl.tel && st.cl.email : e === 3 ? st.mode === "enlevement" || (st.mode === "livraison" && st.zid && st.adr) : true; }
+    function ok(e) { return e === 1 ? st.sel.a && !st.att : e === 2 ? st.cl && st.cl.client && st.cl.tel && st.cl.email : e === 3 ? st.mode === "enlevement" || (st.mode === "livraison" && st.tr.veh && st.tr.zone && st.adr) : true; }
     function grille() {
       var t = tarifs(m), c = st.sel.a && !st.att ? calcul(m, st.sel.a, st.sel.b, "enlevement", "", 0) : null, used = c ? c.detail : "";
       var t = tarifs(m), c = st.sel.a && !st.att ? calcul(m, st.sel.a, st.sel.b, "enlevement", "", 0) : null;
       return '<div class="tarifs">' + [["jour", "Jour"], ["semaine", "Semaine"], ["mois", "Mois"], ["mois6", "6 mois"], ["an", "Année"]].map(function (u) { var q = c && c.n[u[0]]; return '<div' + (q ? ' class="on"' : "") + "><span>" + u[1] + (q > 1 ? " × " + q : "") + "</span><b>" + chf0(t[u[0]]) + "</b></div>"; }).join("") + "</div>";
     }
     function ticket() {
-      var c = st.sel.a && !st.att ? calcul(m, st.sel.a, st.sel.b, st.mode || "enlevement", st.zid, 0) : null;
+      var c = st.sel.a && !st.att ? calcul(m, st.sel.a, st.sel.b, st.mode || "enlevement", st.tr, 0) : null;
       function l(a, b) { return '<div class="tk-l"><span>' + a + "</span><b>" + b + "</b></div>"; }
       return '<div class="ticket"><div class="tk-h">Ticket</div>' + l(esc(m.modele), "N° " + esc(m.id)) +
         l("Dates", st.sel.a && !st.att ? fd(st.sel.a) + " → " + fd(st.sel.b) : "—") +
         l("Client", st.cl && st.cl.client ? esc(st.cl.client) : "—") +
-        l("Transport", st.mode === "livraison" ? "Livraison" + (st.zid ? " · " + chf0(zone(st.zid).prix * 2) : "") : st.mode === "enlevement" ? "Enlèvement Ardon" : "—") +
+        l("Transport", st.mode === "livraison" ? (prixTr(st.tr) ? esc(prixTr(st.tr).nom) + " · " + chf0(prixTr(st.tr).prix * 2) : esc((vehicule(st.tr.veh) || {}).nom || "Livraison")) : st.mode === "enlevement" ? "Enlèvement Ardon" : "—") +
         (c ? l("Location " + c.jours + " j", esc(c.detail) + " · " + chf(c.loc)) : "") + (c ? '<div class="tk-l tot"><span>Total hors TVA</span><b>' + chf(c.ht) + "</b></div>" : "") + "</div>";
     }
     function vue() {
@@ -892,12 +903,20 @@
       if (e === 2) h += '<h1 class="ph1">Pour qui ?</h1><div class="caisse sm">' + clients.map(function (c, i) { return '<button class="ct cl' + (st.cl && !st.nouveau && st.cl.client === c.client ? " on" : "") + '" data-cl="' + i + '"><b>' + esc(c.client) + "</b><span>" + esc(c.contact || "") + "</span></button>"; }).join("") +
         '<button class="ct cl nv' + (st.nouveau ? " on" : "") + '" id="nv"><b>+ Nouveau client</b></button></div>' +
         (st.nouveau ? '<div class="card" style="margin-top:10px"><label class="l" for="cl">Entreprise *</label><input class="f" id="cl" value="' + esc(st.cl.client) + '"><label class="l" for="ct">Contact</label><input class="f" id="ct" value="' + esc(st.cl.contact) + '"><label class="l" for="tl">Téléphone *</label><input class="f" id="tl" type="tel" value="' + esc(st.cl.tel) + '"><label class="l" for="em">E-mail (l\'offre part ici) *</label><input class="f" id="em" type="email" value="' + esc(st.cl.email) + '"></div>' : "");
-      if (e === 3) h += '<h1 class="ph1">Transport ?</h1><div class="caisse sm two"><button class="ct' + (st.mode === "enlevement" ? " on" : "") + '" data-mo="enlevement">' + icone("chel") + "<b>Il vient à Ardon</b><span>Sans transport</span></button>" +
-        '<button class="ct' + (st.mode === "livraison" ? " on" : "") + '" data-mo="livraison">' + icone("camion") + "<b>On livre</b><span>Livraison et reprise</span></button></div>" +
-        (st.mode === "livraison" ? '<label class="l">Région</label><div class="caisse sm">' + DB.zones.map(function (z) { return '<button class="ct cl' + (st.zid === z.id ? " on" : "") + '" data-z="' + z.id + '"><b>' + esc(z.nom) + "</b><span>" + chf0(z.prix * 2) + " aller-retour</span></button>"; }).join("") + "</div>" +
-          '<label class="l" for="adr">Adresse du chantier *</label><input class="f" id="adr" value="' + esc(st.adr) + '" placeholder="Rue, n°, NPA, localité">' : "");
+      if (e === 3) {
+        var V = DB.transport.vehicules, v = vehicule(st.tr.veh);
+        h += '<h1 class="ph1">Transport ?</h1><div class="caisse sm">' +
+          '<button class="ct' + (st.mode === "enlevement" ? " on" : "") + '" data-mo="enlevement">' + icone("chel") + "<b>Il vient à Ardon</b><span>Sans transport</span></button>" +
+          V.map(function (x) { return '<button class="ct' + (st.tr.veh === x.id && st.mode === "livraison" ? " on" : "") + '" data-vh="' + x.id + '">' + icone(x.icone) + "<b>" + esc(x.nom) + "</b><span>Livraison et reprise</span></button>"; }).join("") + "</div>";
+        if (st.mode === "livraison" && v) {
+          h += '<label class="l">Zone</label><div class="mqs">' + v.zones.map(function (z) { return '<button class="mq' + (st.tr.zone === z ? " on" : "") + '" data-zo="' + z + '">' + esc(nomZone(z)) + "</button>"; }).join("") + "</div>";
+          if (v.types.length) h += '<label class="l">Camion</label><div class="mqs">' + v.types.map(function (t) { var p = st.tr.zone ? (v.prix[st.tr.zone] || {})[t[0]] : 0; return '<button class="mq' + (st.tr.type === t[0] ? " on" : "") + '" data-ty="' + t[0] + '">' + t[1] + (p ? "<span>" + chf0(p) + " le trajet</span>" : "") + "</button>"; }).join("") +
+            (v.grue ? '<button class="mq' + (st.tr.grue ? " on" : "") + '" data-gr="1">+ Grue' + (st.tr.zone ? "<span>+ " + chf0((v.prix[st.tr.zone] || {}).grue || 0) + " le trajet</span>" : "") + "</button>" : "") + "</div>";
+          h += '<label class="l" for="adr">Adresse du chantier *</label><input class="f" id="adr" value="' + esc(st.adr) + '" placeholder="Rue, n°, NPA, localité">';
+        }
+      }
       if (e === 4) {
-        var c = calcul(m, st.sel.a, st.sel.b, st.mode, st.zid, 0);
+        var c = calcul(m, st.sel.a, st.sel.b, st.mode, st.tr, 0);
         h += '<h1 class="ph1">L\'offre</h1><div class="card"><b>' + esc(st.cl.client) + '</b><div class="mu">' + esc(st.cl.email) + " · " + esc(st.cl.tel) + '</div><p style="margin:6px 0 0">' + fd(st.sel.a) + " → " + fd(st.sel.b) + " · " + (st.mode === "livraison" ? "livraison : " + esc(st.adr) : "enlèvement à Ardon") + "</p></div>" +
           '<div class="card">' + lignesPrix(c, m) + "</div>" +
           '<div class="card"><label class="l" for="ms">Message au client (facultatif)</label><textarea class="f" id="ms" placeholder="Ex. livraison le matin entre 7 h et 9 h."></textarea><p class="mu" style="margin:6px 0 0">Les conditions générales sont jointes automatiquement.</p></div>' +
@@ -913,15 +932,18 @@
         ["cl", "ct", "tl", "em"].forEach(function (i) { var x = $(i); if (x) x.oninput = function () { st.cl[{ cl: "client", ct: "contact", tl: "tel", em: "email" }[i]] = x.value.trim(); maj(); }; });
       }
       if (e === 3) {
-        app.querySelectorAll("[data-mo]").forEach(function (b) { b.onclick = function () { st.mode = b.dataset.mo; if (st.mode === "enlevement") { st.e = 4; } vue(); }; });
-        app.querySelectorAll("[data-z]").forEach(function (b) { b.onclick = function () { st.zid = b.dataset.z; vue(); $("adr").focus(); }; });
+        app.querySelectorAll("[data-mo]").forEach(function (b) { b.onclick = function () { st.mode = "enlevement"; st.tr = { veh: "", zone: "", type: "", grue: false }; st.e = 4; vue(); }; });
+        app.querySelectorAll("[data-vh]").forEach(function (b) { b.onclick = function () { var x = vehicule(b.dataset.vh); st.mode = "livraison"; st.tr = { veh: x.id, zone: "", type: x.types.length ? x.types[0][0] : "", grue: false }; vue(); }; });
+        app.querySelectorAll("[data-zo]").forEach(function (b) { b.onclick = function () { st.tr.zone = b.dataset.zo; vue(); }; });
+        app.querySelectorAll("[data-ty]").forEach(function (b) { b.onclick = function () { st.tr.type = b.dataset.ty; vue(); }; });
+        app.querySelectorAll("[data-gr]").forEach(function (b) { b.onclick = function () { st.tr.grue = !st.tr.grue; vue(); }; });
         if ($("adr")) $("adr").oninput = function () { st.adr = $("adr").value.trim(); maj(); };
       }
       if ($("sv")) $("sv").onclick = function () { if (ok(e)) { st.e = e + 1; vue(); } };
       if ($("env")) $("env").onclick = function () {
         if (!libre(m, st.sel.a, st.sel.b)) return toast("La machine n'est plus libre sur ces dates");
         var r = { id: uid(), machine: m.id, souhait: m.id, besoin: { cat: m.cat, tache: TACHE_CAT[m.cat] || "" }, debut: st.sel.a, fin: st.sel.b, client: st.cl.client, contact: st.cl.contact || st.cl.client, tel: st.cl.tel, email: st.cl.email,
-          mode: st.mode, zone: st.mode === "livraison" ? st.zid : "", adresse: st.mode === "livraison" ? st.adr : "", remise: 0, message: $("ms").value.trim(), statut: "offre", offreLe: iso(today()), note: "", cree: iso(today()), appel: true };
+          mode: st.mode, tr: st.mode === "livraison" ? JSON.parse(JSON.stringify(st.tr)) : null, zone: "", adresse: st.mode === "livraison" ? st.adr : "", remise: 0, message: $("ms").value.trim(), statut: "offre", offreLe: iso(today()), note: "", cree: iso(today()), appel: true };
         DB.reservations.push(r); save(); go("mail/offre/" + r.id);
       };
       window.scrollTo(0, 0);
@@ -1073,12 +1095,16 @@
 
   VUES.reglages = function () {
     var g = DB.reglages;
-    app.innerHTML = '<h1 class="ph1">Réglages</h1><a class="btn g" href="#flotte">Machines et tarifs</a><a class="btn g" href="#planning" style="margin-top:8px">Planning</a><p class="lead" style="margin-top:14px">Conditions générales et livraison, jointes à chaque offre.</p>' +
+    app.innerHTML = '<h1 class="ph1">Réglages</h1><a class="btn g" href="#flotte">Machines et tarifs</a><a class="btn g" href="#planning" style="margin-top:8px">Planning</a><p class="lead" style="margin-top:14px">Conditions générales, transport et atelier.</p>' +
       '<div class="card"><b>Conditions générales de location</b><p class="mu" style="margin:2px 0 8px">Texte d\'exemple : remplacez-le par vos CG.</p><textarea class="f" id="cg" style="min-height:220px">' + esc(g.cg) + "</textarea>" +
       '<label class="btn g" style="cursor:pointer">📎 Joindre les CG en PDF<input type="file" id="cgf" accept=".pdf" hidden></label><p class="mu" id="cgn" style="margin:6px 0 0">' + (g.cgFichier ? esc(g.cgFichier.nom) + ' · <a href="#" id="cgx" style="color:var(--ac)">retirer</a>' : "Aucun fichier.") + "</p></div>" +
       '<div class="card"><b>E-mail de l\'atelier</b><p class="mu" style="margin:2px 0 8px">Les ordres de travail partent à cette adresse.</p><input class="f" id="ma" type="email" value="' + esc(g.mailAtelier || "") + '" placeholder="atelier@…"></div>' +
       '<div class="card"><b>Validité des offres</b><div class="row" style="margin-top:8px"><input class="f" id="vd" type="number" min="1" value="' + g.validite + '"><span class="mu" style="align-self:center">jours</span></div></div>' +
-      '<div class="card"><b>Livraison par zone</b><p class="mu" style="margin:2px 0 8px">Prix d\'un trajet, hors TVA. Aller et retour = 2 trajets.</p>' + DB.zones.map(function (z) { return '<div class="row"><input class="f" data-zn="' + z.id + '" value="' + esc(z.nom) + '" style="flex:3"><input class="f" type="number" data-zp="' + z.id + '" value="' + z.prix + '"></div>'; }).join("") + "</div>" +
+      '<div class="card"><b>Transport</b><p class="mu" style="margin:2px 0 8px">Prix d\'un trajet, hors TVA. Aller et retour = 2 trajets.</p>' + DB.transport.vehicules.map(function (v) {
+        var cols = v.types.length ? v.types.concat(v.grue ? [["grue", "Suppl. grue"]] : []) : [["base", "Prix"]];
+        return '<p style="margin:12px 0 4px"><b>' + esc(v.nom) + '</b></p><table class="trg"><tr><th></th>' + cols.map(function (c) { return "<th>" + c[1] + "</th>"; }).join("") + "</tr>" +
+          v.zones.map(function (z) { return "<tr><td>" + esc(nomZone(z)) + "</td>" + cols.map(function (c) { return '<td><input class="f" type="number" min="0" data-tv="' + v.id + '" data-tz="' + z + '" data-tc="' + c[0] + '" value="' + ((v.prix[z] || {})[c[0]] || 0) + '"></td>'; }).join("") + "</tr>"; }).join("") + "</table>";
+      }).join("") + "</div>" +
       '<button class="btn" id="sv">Enregistrer</button><a class="btn g" style="margin-top:10px" href="#stats">Statistiques et export Excel</a><a class="btn g" style="margin-top:10px" href="#aide">Mode d\'emploi</a>' + pied();
     $("cgf").onchange = function (e) {
       var f = e.target.files[0]; if (!f) return;
@@ -1088,7 +1114,7 @@
     if ($("cgx")) $("cgx").onclick = function (e) { e.preventDefault(); g.cgFichier = null; save(); VUES.reglages(); };
     $("sv").onclick = function () {
       g.mailAtelier = $("ma").value.trim(); g.cg = $("cg").value; g.validite = Math.max(1, +$("vd").value || 10);
-      DB.zones.forEach(function (z) { z.nom = app.querySelector('[data-zn="' + z.id + '"]').value; z.prix = Math.max(0, +app.querySelector('[data-zp="' + z.id + '"]').value || 0); });
+      app.querySelectorAll("[data-tv]").forEach(function (i) { var v = vehicule(i.dataset.tv); v.prix[i.dataset.tz] = v.prix[i.dataset.tz] || {}; v.prix[i.dataset.tz][i.dataset.tc] = Math.max(0, +i.value || 0); });
       save(); toast("Réglages enregistrés");
     };
     brancherPied();
@@ -1100,7 +1126,7 @@
     var ca = 0, parCat = {}, parClient = {};
     R.forEach(function (r) {
       var m = machine(r.machine), j = joursDans(r, d30, t); if (!j) return;
-      var v = calcul(m, r.debut, r.fin, r.mode, r.zone, r.remise).ht * j / nbJours(r.debut, r.fin);
+      var v = calcul(m, r.debut, r.fin, r.mode, r.tr || r.zone, r.remise).ht * j / nbJours(r.debut, r.fin);
       ca += v; parClient[r.client] = (parClient[r.client] || 0) + v;
     });
     DB.categories.forEach(function (c) {
@@ -1121,7 +1147,7 @@
       '<button class="btn g" id="csv">Exporter les réservations (Excel / CSV)</button>';
     $("csv").onclick = function () {
       var rows = [["N° machine", "Machine", "Client", "Contact", "Téléphone", "Du", "Au", "Jours", "Transport", "Statut", "Montant HT"]].concat(DB.reservations.map(function (r) {
-        var m = mr(r), c = calcul(m, r.debut, r.fin, r.mode, r.zone, r.remise); return [m.id, m.nom, r.client, r.contact, r.tel, r.debut, r.fin, c.jours, r.mode, (STATUTS[r.statut] || [r.statut])[0], c.ht.toFixed(2)];
+        var m = mr(r), c = calcul(m, r.debut, r.fin, r.mode, r.tr || r.zone, r.remise); return [m.id, m.nom, r.client, r.contact, r.tel, r.debut, r.fin, c.jours, r.mode, (STATUTS[r.statut] || [r.statut])[0], c.ht.toFixed(2)];
       }));
       var csv = "﻿" + rows.map(function (l) { return l.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(";"); }).join("\r\n");
       var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })); a.download = "neuwerth-reservations.csv"; a.click();

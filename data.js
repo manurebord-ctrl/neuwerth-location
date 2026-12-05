@@ -99,6 +99,15 @@ window.NW_SEED = function () {
       { id: "z2", nom: "Reste du Valais", prix: 160 },
       { id: "z3", nom: "Vaud, Genève, Fribourg", prix: 260 }
     ],
+    /* Transport (prix d'un trajet hors TVA, d'exemple ; aller et retour = 2 trajets). Réglables dans ⚙ Réglages. */
+    transport: {
+      zones: [["z1", "Zone 1"], ["z2p", "Zone 2 · proche"], ["z2", "Zone 2"], ["z3", "Zone 3"], ["z4", "Zone 4"], ["z5", "Zone 5"]],
+      vehicules: [
+      { id: "nw", nom: "Camion Neuwerth", icone: "lourd", types: [["22t", "22 t"], ["surb", "Surbaissé"]], grue: true, zones: ["z1", "z2p", "z2", "z3", "z4", "z5"], prix: { z1: { "22t": 120, surb: 160, grue: 80 }, z2p: { "22t": 150, surb: 190, grue: 80 }, z2: { "22t": 180, surb: 220, grue: 80 }, z3: { "22t": 240, surb: 280, grue: 80 }, z4: { "22t": 300, surb: 340, grue: 80 }, z5: { "22t": 380, surb: 420, grue: 80 } } },
+      { id: "ext", nom: "Camion externe", icone: "lourd", types: [["22t", "22 t"], ["surb", "Surbaissé"]], grue: true, zones: ["z1", "z2p", "z2", "z3", "z4", "z5"], prix: { z1: { "22t": 150, surb: 200, grue: 100 }, z2p: { "22t": 190, surb: 240, grue: 100 }, z2: { "22t": 220, surb: 280, grue: 100 }, z3: { "22t": 300, surb: 350, grue: 100 }, z4: { "22t": 380, surb: 420, grue: 100 }, z5: { "22t": 480, surb: 520, grue: 100 } } },
+      { id: "paj", nom: "Pajero + remorque", icone: "pajero", types: [], grue: false, zones: ["z1", "z2", "z3", "z4", "z5"], prix: { z1: { base: 70 }, z2: { base: 100 }, z3: { base: 140 }, z4: { base: 180 }, z5: { base: 230 } } }
+      ]
+    },
     reglages: {
       validite: 10,
       mailAtelier: "",

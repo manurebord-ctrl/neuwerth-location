@@ -253,3 +253,4 @@ button.ct{font:inherit;cursor:pointer}
 .ec .btn{margin-top:0}
 #nav a{flex:1}
 .ec-lk{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:14px}.ec-lk a{color:var(--ac);font-weight:700}
+.trg{width:100%;border-collapse:collapse;font-size:13px}.trg th{text-align:left;color:var(--mu);font-weight:600;padding:2px}.trg td{padding:2px}.trg .f{margin:0;padding:6px;font-size:14px}
